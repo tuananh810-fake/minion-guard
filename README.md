@@ -60,6 +60,10 @@ python minion_guard.py .
 2. **Undocumented 3-argument `approval_callback` signature:** In `openminion 0.1.26`, `approval_callback` is invoked with three positional arguments `(tool_name, tool_args, call_id)`—even for read-only `idempotent=True` custom tools. Exposing a typed `ApprovalCallback = Callable[[str, dict[str, Any], str], bool]` protocol in public exports and docs (plus optionally auto-approving `idempotent=True, dangerous=False` tools) would make the Python SDK ergonomics much cleaner.
 3. **Cold import latency & `cortensor-portal` retries:** Top-level `import openminion` is fast thanks to `_LAZY_EXPORTS`, while first import of `openminion.api` took ~9s inside a Windows OneDrive-synced `.venv`. Additionally, `openminion setup --list-providers` transparently notes `cortensor-portal` does not auto-retry—adding an opt-in `--retries` / `--fallback-provider` flag in `OpenMinionConfig` would make Portal-backed agents far more resilient.
 
-### Verified Live Model-Backed Run (OpenMinion 0.1.26 + Gemini `gemini-3.5-flash-lite`)
-- **Provider check:** `openminion setup --provider gemini --model gemini-3.5-flash-lite --no-chat --check-provider` → `Connection verified (2.0s)`.
-- **Observed runtime stats:** `duration_ms: 9180`, `llm_calls: 8`, `tool_calls: 3`, `tool_errors: 0`, `memory_capture_state: succeeded`.
+### Verified Live Multi-Model Benchmark (OpenMinion 0.1.26)
+
+| Model (via native `gemini` provider) | `--check-provider` | Tool Execution (`forced_tools`) | Full `AuditReport` Run | Key Observation |
+| :--- | :--- | :--- | :--- | :--- |
+| **`gemini-3.5-flash-lite`** *(default)* | `Connection verified (2.0s)` | 3/3 tools (`tool_errors: 0`) | **PASS (`8.4–9.2s`, 7–8 LLM calls)** | Best latency/reliability for multi-step `forced_tools` + Pydantic `output_type`; `memory_capture_state: succeeded`. |
+| **`gemini-3.6-flash`** *(thinking)* | Verified | 3/3 tools approved & executed | `TurnTimeoutError` at `40.0s` | Reasoning tokens push multi-turn + structured output past 40s; per-step timeouts (rather than single-turn wall clock) would improve thinking-model UX. |
+| **`gemma-4-26b-a4b-it`** *(open weights)* | `Connection verified (2.8s)` | Stalled before tool dispatch | `TurnTimeoutError` at `25.0s` | Passes basic chat health check (`--check-provider`) but stalls under strict `forced_tools` + `output_type`—suggesting a `--check-tools` probe in `openminion setup`. |
