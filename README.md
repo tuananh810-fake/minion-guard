@@ -2,7 +2,11 @@
 
 Built for **Cortensor Hackathon #5** using the local-first **OpenMinion 0.1 Python SDK** (`openminion==0.1.26`).
 
-**MinionGuard** audits any local repository before a public release or hackathon submission: it scans for leaked API keys/private keys, verifies open-source repo hygiene (`README`, `LICENSE`, `.gitignore` `.env` protection), checks dependency pinning, and returns a validated structured **`AuditReport`** (`PASS` / `WARN` / `BLOCK`) with optional human-approved remediation writes.
+**MinionGuard** audits any local repository before a public release or hackathon submission: it scans for leaked API keys/private keys, verifies open-source repo hygiene (`README`, `LICENSE`, `.gitignore` `.env` protection), checks dependency pinning, and returns a validated structured **`AuditReport`** (`PASS` / `WARN` / `BLOCK`) with optional human-approved remediation writes and Notion-style HTML reporting (`--html-report`).
+
+- **Live Demo & 1080p Walkthrough Video:** https://tuananh810-fake.github.io/minion-guard/
+- **Direct MP4 Video (GitHub Release v1.0.0):** https://github.com/tuananh810-fake/minion-guard/releases/download/v1.0.0/minionguard_demo.mp4
+- **Before/After Demo (`.\run_demo.ps1`):** Audits `sample_vulnerable_repo/` (`BLOCK | Risk 95/100`) then the clean repo `.` (`PASS | Risk 0/100` + `audit_report.html`).
 
 ---
 

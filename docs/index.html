@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MinionGuard — OpenMinion 0.1.26 Pre-Release Security Agent</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%2337352f'/><text x='50%25' y='54%25' dominant-baseline='middle' text-anchor='middle' fill='white' font-family='sans-serif' font-weight='700' font-size='18'>M</text></svg>" />
+  <style>
+    :root {
+      --bg: #ffffff; --surface: #fbfbfa; --border: #e9e9e7;
+      --ink: #37352f; --muted: #6b6a65; --green: #0f7b6c; --green-bg: #edf6f4;
+      --red: #c43d32; --red-bg: #fdf2f1; --blue: #2383e2;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, sans-serif; background: var(--bg); color: var(--ink); line-height: 1.6; }
+    .wrap { max-width: 900px; margin: 0 auto; padding: 40px 24px 72px; }
+    .kicker { font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; color: #9b9a97; margin-bottom: 8px; }
+    h1 { font-size: 32px; letter-spacing: -.025em; margin-bottom: 10px; }
+    .lead { font-size: 15px; color: var(--muted); margin-bottom: 24px; }
+    .video-card { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 14px; margin-bottom: 28px; }
+    video { width: 100%; border-radius: 6px; background: #0b1020; display: block; }
+    .links { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 28px; }
+    .btn { display: inline-block; padding: 8px 14px; border-radius: 6px; border: 1px solid var(--border); background: #fff; color: var(--ink); text-decoration: none; font-size: 13.5px; font-weight: 500; }
+    .btn-primary { background: var(--ink); color: #fff; border-color: var(--ink); }
+    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-bottom: 24px; }
+    @media (max-width: 640px) { .grid { grid-template-columns: 1fr; } }
+    .card { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 16px; }
+    .pill { display: inline-block; padding: 2px 8px; border-radius: 4px; font-size: 12px; font-weight: 600; margin-bottom: 8px; }
+    .pill-block { background: var(--red-bg); color: var(--red); }
+    .pill-pass { background: var(--green-bg); color: var(--green); }
+    h2 { font-size: 17px; margin-bottom: 8px; }
+    p, li { font-size: 14px; color: var(--muted); }
+    ul { padding-left: 18px; margin-top: 6px; }
+  </style>
+</head>
+<body>
+  <main class="wrap">
+    <div class="kicker">Cortensor Hackathon #5 • OpenMinion 0.1.26 Python SDK</div>
+    <h1>MinionGuard — Pre-Release Security &amp; Repo Readiness Agent</h1>
+    <p class="lead">Deterministic local-first security auditor built with OpenMinion <code>@tool</code> decorators, <code>forced_tools</code>, Pydantic structured output, human-in-the-loop <code>approval_callback</code>, and Notion-style HTML reporting.</p>
+
+    <div class="video-card">
+      <video controls playsinline preload="metadata" src="https://github.com/tuananh810-fake/minion-guard/releases/download/v1.0.0/minionguard_demo.mp4"></video>
+    </div>
+
+    <div class="links">
+      <a class="btn btn-primary" href="https://github.com/tuananh810-fake/minion-guard" target="_blank" rel="noopener">GitHub Repository ↗</a>
+      <a class="btn" href="https://github.com/tuananh810-fake/minion-guard/releases/download/v1.0.0/minionguard_demo.mp4" target="_blank" rel="noopener">Direct MP4 Video (1080p) ↗</a>
+      <a class="btn" href="https://dorahacks.io/build/54300" target="_blank" rel="noopener">DoraHacks BUIDL #54300 ↗</a>
+    </div>
+
+    <div class="grid">
+      <div class="card">
+        <span class="pill pill-block">BEFORE • BLOCK (Risk 95/100)</span>
+        <h2>Vulnerable Fixture Audit</h2>
+        <p>Auditing <code>sample_vulnerable_repo/</code> catches &amp; redacts leaked API key (<code>config.py:3</code>), missing README/LICENSE/.gitignore, and unpinned dependencies in 9.4s (3/3 tools, 0 errors).</p>
+      </div>
+      <div class="card">
+        <span class="pill pill-pass">AFTER • PASS (Risk 0/100)</span>
+        <h2>Clean Release Audit</h2>
+        <p>Auditing the clean release repository verifies 0 leaked secrets, protected <code>.env</code>, and pinned dependencies in 8.6s — exporting a clean Notion-style HTML audit report.</p>
+      </div>
+    </div>
+  </main>
+</body>
+</html>
