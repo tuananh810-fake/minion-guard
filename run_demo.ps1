@@ -1,5 +1,5 @@
 # One-click clean demo runner for Cortensor Hackathon #5 (safe: never prints API key)
-$ErrorActionPreference = "Stop"
+$ErrorActionPreference = "Continue"
 Set-Location $PSScriptRoot
 
 if (-not (Test-Path ".env")) {
@@ -20,5 +20,8 @@ Write-Host "`n=== 1. OpenMinion SDK Version ===" -ForegroundColor Cyan
 Write-Host "`n=== 2. Running Offline Deterministic Tool & Schema Tests ===" -ForegroundColor Cyan
 & ".\.venv\Scripts\python.exe" -m unittest test_tools.py -v
 
-Write-Host "`n=== 3. Running Live Model-Backed MinionGuard Audit (Gemini) ===" -ForegroundColor Cyan
-& ".\.venv\Scripts\python.exe" minion_guard.py .
+Write-Host "`n=== 3. BEFORE: Auditing Vulnerable Fixture (Expect BLOCK) ===" -ForegroundColor Yellow
+& ".\.venv\Scripts\python.exe" minion_guard.py sample_vulnerable_repo
+
+Write-Host "`n=== 4. AFTER: Auditing Clean Release Repo (Expect PASS + HTML Report) ===" -ForegroundColor Green
+& ".\.venv\Scripts\python.exe" minion_guard.py . --html-report audit_report.html

@@ -5,3 +5,7 @@ __pycache__/
 .env
 .openminion/
 RELEASE_AUDIT.md
+
+*.mp4
+demo_run_capture.txt
+audit_report.html
