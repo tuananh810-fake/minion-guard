@@ -1,16 +1,16 @@
-# MinionGuard — Pre-Release Security & Repo Readiness Agent (OpenMinion 0.1.26)
+# MinionGuard v1.2 — Pre-Release Security & Repo Readiness Agent (OpenMinion 0.1.26)
 
 Built for **Cortensor Hackathon #5** using the local-first **OpenMinion 0.1 Python SDK** (`openminion==0.1.26`).
 
-**MinionGuard** audits any local repository before a public release or hackathon submission: it scans for leaked API keys/private keys, verifies open-source repo hygiene (`README`, `LICENSE`, `.gitignore` `.env` protection), checks dependency pinning, and returns a validated structured **`AuditReport`** (`PASS` / `WARN` / `BLOCK`) with optional human-approved remediation writes and Notion-style HTML reporting (`--html-report`).
+**MinionGuard** audits any local repository before a public release or hackathon submission: it runs 4 forced read-only `@tool` scanners (**secrets & DB URIs**, **SAST code risks** like `shell=True`/`eval`/`yaml.load`/`verify=False`, **repo hygiene & git `.env` leak check**, and **Python + Node dependency pinning**), enforces Pydantic **`output_type=AuditReport`** (`PASS` / `WARN` / `BLOCK`), gates writes behind **`approval_callback`**, exports **JSON + Notion-style HTML reports**, and acts as a real **CI/CD exit gate (`--fail-on block|warn`)**.
 
-- **Live Demo & 1080p Walkthrough Video:** https://tuananh810-fake.github.io/minion-guard/
+- **Interactive Browser Sandbox + 1080p Walkthrough Video:** https://tuananh810-fake.github.io/minion-guard/
 - **Direct MP4 Video (GitHub Release v1.0.0):** https://github.com/tuananh810-fake/minion-guard/releases/download/v1.0.0/minionguard_demo.mp4
-- **Before/After Demo (`.\run_demo.ps1`):** Audits `sample_vulnerable_repo/` (`BLOCK | Risk 95/100`) then the clean repo `.` (`PASS | Risk 0/100` + `audit_report.html`).
+- **Automated Test Suite (`10/10 PASS`):** `python -m unittest test_tools.py -v`
 
 ---
 
-## Quick Start (Reproducible Setup & Real Model-Backed Run)
+## Quick Start (Reproducible Setup, Real LLM Run, or Instant Offline CI Gate)
 
 ```bash
 # 1. Create and activate a Python 3.11+ virtual environment
@@ -23,26 +23,27 @@ python -m venv .venv
 # 2. Install dependencies
 pip install -r requirements.txt
 
-# 3. Configure a real LLM provider (e.g., Gemini, OpenRouter, Ollama, or Cortensor Portal)
-# Example with Gemini (free tier via Google AI Studio):
-$env:GEMINI_API_KEY="YOUR_GEMINI_API_KEY"
-openminion setup --provider gemini
-
-# 4. Run offline unit tests for all @tool functions & schema
+# 3. Run comprehensive unit tests (10/10 passing — covers @tool scanners, Agent wiring, HTML report, & CI exit codes)
 python -m unittest test_tools.py -v
 
-# 5. Run a real model-backed audit on any local directory
-python minion_guard.py .
+# 4a. Instant zero-key deterministic CI/CD gate (structured AuditReport JSON + exit code 1 on BLOCK):
+python minion_guard.py sample_vulnerable_repo --offline-audit --json --fail-on block
+python minion_guard.py . --offline-audit --html-report audit_report.html --fail-on block
+
+# 4b. Real model-backed OpenMinion 0.1.26 Agent run (Gemini, OpenRouter, Ollama, or Cortensor Portal):
+$env:GEMINI_API_KEY="YOUR_GEMINI_API_KEY"
+openminion setup --provider gemini
+python minion_guard.py . --html-report audit_report.html --fail-on block
 ```
 
 ---
 
-## OpenMinion SDK Workflow
+## OpenMinion 0.1.26 SDK Building Blocks Wired in Code
 
-1. **Tool Registration (`@tool`)**: Defines three read-only, `idempotent=True` inspection tools (`scan_secrets`, `check_repo_hygiene`, `inspect_dependencies`) plus an opt-in `dangerous=True` remediation tool (`write_audit_markdown`).
-2. **Deterministic Tool Enforcement (`forced_tools`)**: Forces `scan_secrets` and `check_repo_hygiene` to run before the agent synthesizes its final verdict, preventing hallucinated security audits.
-3. **Structured Output (`output_type=AuditReport`)**: Enforces strict Pydantic validation (`verdict`, `risk_score`, categorized `findings`) and handles `AgentOutputValidationError`, `TurnTimeoutError`, and `ProviderError` cleanly.
-4. **Safety Boundary (`approval_callback`)**: Gates file-writing actions behind explicit approval when `--write-report` is enabled.
+1. **5 Typed `@tool` Functions**: Four read-only `idempotent=True` scanners (`scan_secrets`, `scan_code_risks`, `check_repo_hygiene`, `inspect_dependencies`) plus an opt-in `dangerous=True` remediation writer (`write_audit_markdown`).
+2. **Real `forced_tools` Enforcement**: `Agent(..., forced_tools=["scan_secrets", "scan_code_risks", "check_repo_hygiene", "inspect_dependencies"])` guarantees all 4 scanners execute before synthesis, eliminating hallucinated security audits.
+3. **Real Pydantic `output_type=AuditReport`**: Enforces typed structured output (`verdict`, `risk_score`, `summary`, categorized `findings`) with resilient handling of `ProviderError`, `TurnTimeoutError`, and `AgentOutputValidationError`.
+4. **Human-in-the-Loop Safety Boundary (`approval_callback`)**: Explicitly gates `write_audit_markdown` behind approval (`MINIONGUARD_AUTO_APPROVE=1` for CI).
 
 ---
 
@@ -51,9 +52,9 @@ python minion_guard.py .
 | OpenMinion 0.1.26 Building Block | Tested On | Result & Concrete Observations |
 | :--- | :--- | :--- |
 | **`pip install openminion` (v0.1.26)** | Windows 11 + Python 3.14.6 | Installed cleanly on Python 3.14.6 with zero wheel build errors. |
-| **`openminion setup --list-providers`** | CLI | Worked cleanly; ships with 19 built-in providers including native `gemini` (`generativelanguage.googleapis.com/v1beta/openai/`), `ollama`, `openrouter`, and `cortensor-portal`. |
+| **`openminion setup --list-providers`** | CLI | Worked cleanly; ships with 19 built-in providers including native `gemini`, `ollama`, `openrouter`, and `cortensor-portal`. |
 | **`@tool` decorator metadata** | Python API (`openminion.tool`) | Supports `name`, `description`, `dangerous`, `idempotent`, `min_scope`, `tags`, and `capabilities` cleanly without boilerplate. |
-| **`Agent(output_type=..., forced_tools=...)`** | Python API (`openminion.Agent`) | Cleanly pairs Pydantic structured outputs with `forced_tools` and `timeout_seconds`. |
+| **`Agent(output_type=AuditReport, forced_tools=...)`** | Python API (`openminion.Agent`) | Cleanly pairs Pydantic structured outputs with `forced_tools` and `timeout_seconds`. |
 | **Error Taxonomy** | `ProviderError`, `TurnTimeoutError`, `AgentOutputValidationError` | Exported directly from top-level `openminion` via lazy `__getattr__`, making production error handling straightforward. |
 
 ---
