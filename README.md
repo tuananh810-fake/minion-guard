@@ -1,12 +1,12 @@
-# MinionGuard v1.2 — Pre-Release Security & Repo Readiness Agent (OpenMinion 0.1.26)
+# MinionGuard v1.3 — Pre-Release Security & Repo Readiness Agent (OpenMinion 0.1.26)
 
 Built for **Cortensor Hackathon #5** using the local-first **OpenMinion 0.1 Python SDK** (`openminion==0.1.26`).
 
-**MinionGuard** audits any local repository before a public release or hackathon submission: it runs 4 forced read-only `@tool` scanners (**secrets & DB URIs**, **SAST code risks** like `shell=True`/`eval`/`yaml.load`/`verify=False`, **repo hygiene & git `.env` leak check**, and **Python + Node dependency pinning**), enforces Pydantic **`output_type=AuditReport`** (`PASS` / `WARN` / `BLOCK`), gates writes behind **`approval_callback`**, exports **JSON + Notion-style HTML reports**, and acts as a real **CI/CD exit gate (`--fail-on block|warn`)**.
+**MinionGuard** audits any local repository before a public release or hackathon submission: it runs 4 forced read-only `@tool` scanners (**secrets & DB URIs**, **SAST code risks** like `shell=True`/`eval`/`yaml.load`/`verify=False`, **repo hygiene & git `.env` leak check**, and **Python + Node dependency pinning**), enforces Pydantic **`output_type=AuditReport`** (`PASS` / `WARN` / `BLOCK`), gates writes behind **`approval_callback`**, supports **Git diff-only scanning (`--diff` / `--staged`)**, **`.minionguardignore` & inline `# minionguard: ignore`**, **Smart Cost Guard (`--smart-gate`)** to avoid wasting LLM / `$COR` tokens on obvious leaks, and exports **JSON + Notion-style HTML + SARIF 2.1.0 (`--sarif`)** with live GitHub Actions CI gating (`.github/workflows/minion-guard.yml`).
 
-- **Interactive Browser Sandbox + 1080p Walkthrough Video:** https://tuananh810-fake.github.io/minion-guard/
+- **Interactive Browser Sandbox (Upload Local File + SARIF 2.1.0 + PR Comment) + 1080p Video:** https://tuananh810-fake.github.io/minion-guard/
 - **Direct MP4 Video (GitHub Release v1.0.0):** https://github.com/tuananh810-fake/minion-guard/releases/download/v1.0.0/minionguard_demo.mp4
-- **Automated Test Suite (`10/10 PASS`):** `python -m unittest test_tools.py -v`
+- **Automated Test Suite (`14/14 PASS`):** `python -m unittest test_tools.py -v`
 
 ---
 
@@ -23,17 +23,17 @@ python -m venv .venv
 # 2. Install dependencies
 pip install -r requirements.txt
 
-# 3. Run comprehensive unit tests (10/10 passing — covers @tool scanners, Agent wiring, HTML report, & CI exit codes)
+# 3. Run comprehensive unit tests (14/14 passing — covers @tool scanners, inline ignore, .minionguardignore, SARIF 2.1.0, Smart-Gate cost guard, Agent wiring, & CI exit codes)
 python -m unittest test_tools.py -v
 
-# 4a. Instant zero-key deterministic CI/CD gate (structured AuditReport JSON + exit code 1 on BLOCK):
-python minion_guard.py sample_vulnerable_repo --offline-audit --json --fail-on block
-python minion_guard.py . --offline-audit --html-report audit_report.html --fail-on block
+# 4a. Instant zero-key deterministic CI/CD gate + SARIF 2.1.0 export (exit code 1 on BLOCK):
+python minion_guard.py sample_vulnerable_repo --offline-audit --json --fail-on block --sarif minionguard.sarif
+python minion_guard.py . --offline-audit --diff --html-report audit_report.html --fail-on block
 
-# 4b. Real model-backed OpenMinion 0.1.26 Agent run (Gemini, OpenRouter, Ollama, or Cortensor Portal):
+# 4b. Smart Cost Guard (--smart-gate: skips LLM / $COR inference on obvious critical secret leaks, otherwise runs full OpenMinion Agent):
 $env:GEMINI_API_KEY="YOUR_GEMINI_API_KEY"
 openminion setup --provider gemini
-python minion_guard.py . --html-report audit_report.html --fail-on block
+python minion_guard.py . --smart-gate --html-report audit_report.html --fail-on block
 ```
 
 ---

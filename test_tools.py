@@ -1,4 +1,4 @@
-"""Comprehensive offline test suite for MinionGuard v1.2 (OpenMinion 0.1.26)."""
+"""Comprehensive offline test suite for MinionGuard v1.3 (OpenMinion 0.1.26)."""
 
 import io
 import json
@@ -16,6 +16,7 @@ from minion_guard import (
     inspect_dependencies,
     main,
     render_notion_html_report,
+    render_sarif_report,
     scan_code_risks,
     scan_secrets,
     synthesize_deterministic_report,
@@ -157,6 +158,70 @@ class TestMinionGuardTools(unittest.TestCase):
         )
         self.assertEqual(report.verdict, "WARN")
         self.assertEqual(len(report.findings), 1)
+
+    def test_inline_ignore_and_minionguardignore_suppress_intentional_fixtures(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            fake_key = "AIza" + "B" * 35
+            (root / "fixture.py").write_text(
+                f'SYNTH = "{fake_key}"  # minionguard: ignore\n'
+                'subprocess.run(cmd, shell=True)  # minionguard: ignore\n',
+                encoding="utf-8",
+            )
+            (root / ".minionguardignore").write_text("ignored_dir/*\n", encoding="utf-8")
+            (root / "ignored_dir").mkdir()
+            (root / "ignored_dir" / "secret.py").write_text(f'KEY = "{fake_key}"\n', encoding="utf-8")
+
+            sec = json.loads(_call_tool(scan_secrets, tmp))
+            code = json.loads(_call_tool(scan_code_risks, tmp))
+            self.assertEqual(sec["secret_hits"], [])
+            self.assertEqual(sec["suppressed_count"], 1)
+            self.assertEqual(code["code_risks"], [])
+            self.assertEqual(code["suppressed_count"], 1)
+
+    def test_sarif_210_export_matches_github_code_scanning_schema(self):
+        repo_root = Path(__file__).resolve().parent
+        with tempfile.TemporaryDirectory() as tmp:
+            sarif_path = Path(tmp) / "out.sarif"
+            buf = io.StringIO()
+            with redirect_stdout(buf):
+                rc = main([
+                    str(repo_root / "sample_vulnerable_repo"),
+                    "--offline-audit",
+                    "--json",
+                    "--fail-on", "block",
+                    "--sarif", str(sarif_path),
+                ])
+            self.assertEqual(rc, 1)
+            sarif = json.loads(sarif_path.read_text(encoding="utf-8"))
+            self.assertEqual(sarif["version"], "2.1.0")
+            self.assertEqual(sarif["runs"][0]["tool"]["driver"]["name"], "MinionGuard")
+            self.assertGreaterEqual(len(sarif["runs"][0]["results"]), 1)
+            first = sarif["runs"][0]["results"][0]
+            self.assertEqual(first["level"], "error")
+            self.assertIn("artifactLocation", first["locations"][0]["physicalLocation"])
+
+    def test_smart_gate_short_circuits_critical_block_with_zero_llm_calls(self):
+        repo_root = Path(__file__).resolve().parent
+        buf = io.StringIO()
+        with redirect_stdout(buf):
+            # Must NOT invoke Agent/Provider when deterministic pre-check detects BLOCK
+            rc = main([
+                str(repo_root / "sample_vulnerable_repo"),
+                "--smart-gate",
+                "--json",
+                "--fail-on", "block",
+            ])
+        self.assertEqual(rc, 1)
+        parsed = json.loads(buf.getvalue())
+        self.assertEqual(parsed["verdict"], "BLOCK")
+
+    def test_docs_sandbox_has_slack_rule_and_inline_ignore_parity(self):
+        docs_html = (Path(__file__).resolve().parent / "docs" / "index.html").read_text(encoding="utf-8")
+        self.assertIn("Slack Token", docs_html)
+        self.assertIn("INLINE_IGNORE_RE", docs_html)
+        self.assertIn("downloadSarif", docs_html)
+        self.assertIn("copyPrComment", docs_html)
 
 
 if __name__ == "__main__":

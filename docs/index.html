@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>MinionGuard v1.2 — OpenMinion 0.1.26 Pre-Release Security Agent</title>
+  <title>MinionGuard v1.3 — OpenMinion 0.1.26 Pre-Release Security Agent</title>
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%2337352f'/><text x='50%25' y='54%25' dominant-baseline='middle' text-anchor='middle' fill='white' font-family='sans-serif' font-weight='700' font-size='18'>M</text></svg>" />
   <style>
     :root {
@@ -48,10 +48,10 @@
 </head>
 <body>
   <main class="wrap">
-    <div class="kicker">Cortensor Hackathon #5 • OpenMinion 0.1.26 Python SDK • v1.2</div>
+    <div class="kicker">Cortensor Hackathon #5 • OpenMinion 0.1.26 Python SDK • v1.3</div>
     <h1>MinionGuard — Pre-Release Security &amp; Repo Readiness Agent</h1>
     <p class="lead">
-      Local-first DevSecOps auditor wired with real OpenMinion <code>@tool</code> decorators, <code>forced_tools</code>, Pydantic <code>output_type=AuditReport</code>, human-in-the-loop <code>approval_callback</code>, SAST code risk scanning, and CI/CD exit gating (<code>--fail-on block</code>).
+      Local-first DevSecOps auditor wired with real OpenMinion <code>@tool</code> decorators, <code>forced_tools</code>, Pydantic <code>output_type=AuditReport</code>, human-in-the-loop <code>approval_callback</code>, Git diff-only scanning (<code>--diff</code>), inline <code># minionguard: ignore</code>, Smart Cost Guard (<code>--smart-gate</code>), and SARIF 2.1.0 export (<code>--sarif</code>).
     </p>
 
     <div class="links">
@@ -63,15 +63,20 @@
     <!-- INTERACTIVE BROWSER AUDITOR -->
     <section class="panel">
       <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;margin-bottom:10px;">
-        <h2 style="margin:0;">Try MinionGuard Live (Interactive AuditReport Sandbox)</h2>
-        <span class="pill pill-pass mono">Mirrors minion_guard.py v1.2</span>
+        <h2 style="margin:0;">Try MinionGuard Live (Interactive AuditReport &amp; SARIF Sandbox)</h2>
+        <span class="pill pill-pass mono">Mirrors minion_guard.py v1.3 · $0.0000 Local Gate</span>
       </div>
-      <p style="margin-bottom:12px;">Select a preset or paste any code / config snippet below to run MinionGuard's 4 forced scanners (<code>scan_secrets</code>, <code>scan_code_risks</code>, <code>check_repo_hygiene</code>, <code>inspect_dependencies</code>) and generate a validated <code>AuditReport</code> JSON.</p>
+      <p style="margin-bottom:12px;">Select a preset, upload any local file (100% browser-only, never leaves your device), or paste code below. Supports inline <code># minionguard: ignore</code>, exports GitHub PR Markdown comments, and generates SARIF 2.1.0.</p>
 
-      <div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px;" id="presetBar">
+      <div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px;align-items:center;" id="presetBar">
         <button type="button" class="chip active" onclick="loadPreset('vuln', this)">1. Vulnerable Repo (BLOCK)</button>
         <button type="button" class="chip" onclick="loadPreset('sast', this)">2. Shell Injection &amp; DB Leak (BLOCK)</button>
-        <button type="button" class="chip" onclick="loadPreset('clean', this)">3. Clean Release Repo (PASS)</button>
+        <button type="button" class="chip" onclick="loadPreset('ignore', this)">3. Inline Ignore Test Fixture (PASS)</button>
+        <button type="button" class="chip" onclick="loadPreset('clean', this)">4. Clean Release Repo (PASS)</button>
+        <label class="chip" style="margin-left:auto;cursor:pointer;">
+          Upload Local File
+          <input type="file" id="localFileInput" style="display:none;" onchange="loadLocalFile(event)" />
+        </label>
       </div>
 
       <textarea id="codeInput" class="mono" aria-label="Code snippet to audit"></textarea>
@@ -83,7 +88,12 @@
         <label><input type="checkbox" id="chkPinned" /> Dependencies pinned</label>
       </div>
 
-      <button type="button" class="btn btn-primary" onclick="runBrowserAudit()">Run MinionGuard Audit</button>
+      <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
+        <button type="button" class="btn btn-primary" onclick="runBrowserAudit()">Run MinionGuard Audit</button>
+        <button type="button" class="btn" onclick="copyPrComment()">Copy GitHub PR Comment</button>
+        <button type="button" class="btn" onclick="downloadSarif()">Download SARIF 2.1.0</button>
+        <span id="copyToast" class="mono" style="font-size:12px;color:var(--green);"></span>
+      </div>
 
       <div id="auditOutput" style="margin-top:16px;"></div>
     </section>
@@ -118,6 +128,10 @@
         code: '# deploy_worker.py\nimport subprocess, yaml\nDB_URL = "' + ['postgres://', 'admin:ProdPass9912@db.internal:5432/app'].join('') + '"\ndef run_job(cmd, raw_cfg):\n    cfg = yaml.load(raw_cfg)\n    return subprocess.run(cmd, shell=True)\n',
         readme: true, license: true, gitignore: true, pinned: true
       },
+      ignore: {
+        code: '# test_fixture.py — intentional synthetic fixture suppressed cleanly\nMOCK_KEY = "' + ['AIza', 'SySyntheticUnitTestFixture012345678'].join('') + '"  # minionguard: ignore\ndef ok() -> bool:\n    return True\n',
+        readme: true, license: true, gitignore: true, pinned: true
+      },
       clean: {
         code: '# clean_service.py\nimport os\nAPI_KEY = os.environ["GEMINI_API_KEY"]\ndef health() -> dict:\n    return {"status": "ok"}\n',
         readme: true, license: true, gitignore: true, pinned: true
@@ -129,11 +143,16 @@
       ['OpenAI-style API Key', /sk-(?:proj-)?[A-Za-z0-9_\-]{20,}/g],
       ['Anthropic API Key', /sk-ant-[A-Za-z0-9_\-]{20,}/g],
       ['Stripe Live Secret Key', /sk_live_[0-9A-Za-z]{20,}/g],
+      ['Slack Token', /xox[baprs]-[0-9A-Za-z\-]{10,}/g],
       ['GitHub Personal Token', /gh[pousr]_[A-Za-z0-9]{30,}/g],
       ['AWS Access Key ID', /AKIA[0-9A-Z]{16}/g],
       ['Hardcoded Database URI', /(?:postgres(?:ql)?|mongodb(?:\+srv)?|mysql|redis):\/\/[^:\s'"`]+:[^@\s'"`]{4,}@[^\s'"`]+/g],
       ['Private Key PEM Header', /-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----/g]
     ];
+
+    const INLINE_IGNORE_RE = /minionguard\s*:\s*ignore/i;
+    let lastReport = null;
+    let currentFileName = 'sandbox-snippet.py';
 
     const RISK_RULES = [
       ['Subprocess shell=True (Command Injection risk)', /subprocess\.(?:run|Popen|call|check_output|check_call)\([^)]*shell\s*=\s*True/g, 'Use argument list with shell=False.'],
@@ -158,18 +177,91 @@
       runBrowserAudit();
     }
 
+    function loadLocalFile(ev) {
+      const file = ev.target?.files?.[0];
+      if (!file) return;
+      currentFileName = file.name || 'uploaded-file.txt';
+      const reader = new FileReader();
+      reader.onload = () => {
+        document.getElementById('codeInput').value = String(reader.result || '').slice(0, 120000);
+        document.querySelectorAll('#presetBar .chip').forEach((c) => c.classList.remove('active'));
+        runBrowserAudit();
+      };
+      reader.readAsText(file);
+    }
+
+    function flashToast(msg) {
+      const el = document.getElementById('copyToast');
+      if (!el) return;
+      el.textContent = msg;
+      setTimeout(() => { if (el.textContent === msg) el.textContent = ''; }, 3000);
+    }
+
+    async function copyPrComment() {
+      if (!lastReport) return;
+      const lines = [
+        `### MinionGuard v1.3 Security Gate — **${lastReport.verdict}** (Risk \`${lastReport.risk_score}/100\`)`,
+        `- **Summary:** ${lastReport.summary}`,
+        `- **Inline Suppressions:** \`${lastReport.suppressed_count}\` · **Smart-Gate LLM Cost:** \`$0.0000\``,
+        '',
+        ...(lastReport.findings.length
+          ? lastReport.findings.map((f) => `- **[${f.severity.toUpperCase()} · ${f.category}]** ${f.message} — *${f.recommendation}*`)
+          : ['- No security or release hygiene issues detected.'])
+      ].join('\n');
+      try {
+        await navigator.clipboard.writeText(lines);
+        flashToast('Copied GitHub PR comment!');
+      } catch {
+        flashToast('Clipboard blocked — copy from JSON below.');
+      }
+    }
+
+    function downloadSarif() {
+      if (!lastReport) return;
+      const levelMap = { critical: 'error', warning: 'warning', info: 'note' };
+      const sarif = {
+        $schema: 'https://json.schemastore.org/sarif-2.1.0.json',
+        version: '2.1.0',
+        runs: [{
+          tool: { driver: { name: 'MinionGuard', version: '1.3.0', informationUri: 'https://github.com/tuananh810-fake/minion-guard' } },
+          results: lastReport.findings.map((f, idx) => ({
+            ruleId: `MG-${f.category.toUpperCase()}-${String(idx + 1).padStart(2, '0')}`,
+            level: levelMap[f.severity] || 'warning',
+            message: { text: `${f.message} — ${f.recommendation}` },
+            locations: [{ physicalLocation: { artifactLocation: { uri: f.file || currentFileName }, region: { startLine: f.line || 1 } } }]
+          }))
+        }]
+      };
+      const blob = new Blob([JSON.stringify(sarif, null, 2)], { type: 'application/sarif+json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'minionguard.sarif';
+      a.click();
+      URL.revokeObjectURL(url);
+      flashToast('Downloaded minionguard.sarif (SARIF 2.1.0)');
+    }
+
     function runBrowserAudit() {
       const text = document.getElementById('codeInput').value || '';
+      const linesArr = text.split('\n');
       const findings = [];
+      let suppressedCount = 0;
 
       for (const [label, rx] of SECRET_RULES) {
         rx.lastIndex = 0;
         let m;
         while ((m = rx.exec(text)) !== null) {
           const line = text.slice(0, m.index).split('\n').length;
+          if (INLINE_IGNORE_RE.test(linesArr[line - 1] || '')) {
+            suppressedCount += 1;
+            continue;
+          }
           findings.push({
             severity: 'critical',
             category: 'secrets',
+            file: currentFileName,
+            line,
             message: `Leaked ${label} at line ${line} (${m[0].slice(0, 6)}...[REDACTED])`,
             recommendation: 'Revoke credential immediately and load from environment variables.'
           });
@@ -181,9 +273,15 @@
         let m;
         while ((m = rx.exec(text)) !== null) {
           const line = text.slice(0, m.index).split('\n').length;
+          if (INLINE_IGNORE_RE.test(linesArr[line - 1] || '')) {
+            suppressedCount += 1;
+            continue;
+          }
           findings.push({
             severity: 'warning',
             category: 'code_risk',
+            file: currentFileName,
+            line,
             message: `${label} at line ${line}`,
             recommendation: rec
           });
@@ -191,16 +289,16 @@
       }
 
       if (!document.getElementById('chkReadme').checked) {
-        findings.push({ severity: 'warning', category: 'hygiene', message: 'Missing README.md', recommendation: 'Add a README with reproducible quickstart.' });
+        findings.push({ severity: 'warning', category: 'hygiene', file: 'README.md', line: 1, message: 'Missing README.md', recommendation: 'Add a README with reproducible quickstart.' });
       }
       if (!document.getElementById('chkLicense').checked) {
-        findings.push({ severity: 'warning', category: 'hygiene', message: 'Missing LICENSE', recommendation: 'Add an MIT or Apache-2.0 license.' });
+        findings.push({ severity: 'warning', category: 'hygiene', file: 'LICENSE', line: 1, message: 'Missing LICENSE', recommendation: 'Add an MIT or Apache-2.0 license.' });
       }
       if (!document.getElementById('chkGitignore').checked) {
-        findings.push({ severity: 'warning', category: 'hygiene', message: '.gitignore does not protect .env', recommendation: 'Add .env to .gitignore before committing.' });
+        findings.push({ severity: 'warning', category: 'hygiene', file: '.gitignore', line: 1, message: '.gitignore does not protect .env', recommendation: 'Add .env to .gitignore before committing.' });
       }
       if (!document.getElementById('chkPinned').checked) {
-        findings.push({ severity: 'warning', category: 'dependencies', message: 'Unpinned dependencies detected', recommendation: 'Pin versions (== or >=) in requirements.txt / package.json.' });
+        findings.push({ severity: 'warning', category: 'dependencies', file: 'requirements.txt', line: 1, message: 'Unpinned dependencies detected', recommendation: 'Pin versions (== or >=) in requirements.txt / package.json.' });
       }
 
       const crits = findings.filter((f) => f.severity === 'critical').length;
@@ -217,23 +315,28 @@
       }
 
       const report = {
-        target_path: './sandbox-snippet',
+        target_path: `./${currentFileName}`,
         verdict,
         risk_score: riskScore,
+        suppressed_count: suppressedCount,
+        scanned_scope: 'sandbox',
         ci_exit_code_on_block: verdict === 'BLOCK' ? 1 : 0,
+        smart_gate_llm_cost_usd: 0.0,
         summary: crits > 0
           ? `Release BLOCKED: ${crits} critical issue(s) and ${warns} warning(s).`
           : warns > 0
             ? `Release WARN: 0 leaked secrets, ${warns} warning(s).`
-            : 'Release PASS: 0 leaked secrets, 0 SAST risks, clean hygiene & pinned dependencies.',
+            : `Release PASS: 0 leaked secrets, 0 SAST risks, clean hygiene & pinned dependencies${suppressedCount ? ` (${suppressedCount} inline ignore honored)` : ''}.`,
         findings
       };
+      lastReport = report;
 
       document.getElementById('auditOutput').innerHTML = `
         <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px;">
           <span class="pill ${pillClass}">${verdict}</span>
           <strong class="mono">Risk Score: ${riskScore}/100</strong>
           <span class="mono" style="font-size:12.5px;color:var(--muted);">CI Gate (--fail-on block): exit ${report.ci_exit_code_on_block}</span>
+          ${suppressedCount ? `<span class="mono" style="font-size:12px;color:var(--green);">Suppressed: ${suppressedCount}</span>` : ''}
         </div>
         <p>${esc(report.summary)}</p>
         ${findings.map((f) => `
