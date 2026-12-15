@@ -2,7 +2,8 @@
 
 > **Portal URL:** https://dorahacks.io/build/54300  
 > **GitHub Repo:** https://github.com/tuananh810-fake/minion-guard  
-> **Interactive Sandbox & Video:** https://tuananh810-fake.github.io/minion-guard/
+> **Interactive Sandbox:** https://tuananh810-fake.github.io/minion-guard/  
+> **1080p Demo Video (v2.0.0):** https://github.com/tuananh810-fake/minion-guard/releases/download/v2.0.0/minionguard_v20_demo.mp4
 
 ---
 

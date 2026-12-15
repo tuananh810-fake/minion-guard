@@ -16,7 +16,7 @@ Built for **Cortensor Hackathon #5** using the local-first **OpenMinion 0.1 Pyth
 - **Smart Cost Guard (`--smart-gate`), Runtime Diagnostics (`--doctor`), & SARIF 2.1.0 CI Gate:** Short-circuits obvious critical leaks with `0` LLM / `$COR` tokens, exports JSON + Notion-style HTML + SARIF 2.1.0 (`--sarif`), and gates PRs via `.github/workflows/minion-guard.yml`.
 
 - **Interactive Browser Sandbox + 1080p Video:** https://tuananh810-fake.github.io/minion-guard/
-- **Direct MP4 Video (GitHub Release v1.0.0):** https://github.com/tuananh810-fake/minion-guard/releases/download/v1.0.0/minionguard_demo.mp4
+- **Direct 1080p MP4 Video (v2.0.0 Release):** https://github.com/tuananh810-fake/minion-guard/releases/download/v2.0.0/minionguard_v20_demo.mp4
 - **Automated Test Suite (`18/18 PASS`):** `python -m unittest test_tools.py -v`
 - **Standalone SDK Bug Repros (`repro/`, 4 scripts) & Filed Upstream Issues:**
   - [`openminion/openminion#1177`](https://github.com/openminion/openminion/issues/1177) — `subagent()` eagerly calls `parent._ensure_runtime()` at build time, breaking offline CI tests
