@@ -1,18 +1,22 @@
-"""MinionGuard v2.0 — Modular OpenMinion 0.1.26 Security & Cortensor PoI Readiness Auditor."""
+"""MinionGuard v2.1 — Modular OpenMinion 0.1.26 Security & Cortensor PoI Readiness Auditor."""
 
 from .agent_runtime import (
     build_agent,
     build_critic_subagent,
+    build_peer_handoff_agent,
     synthesize_deterministic_report,
     verify_evidence_claims,
 )
 from .cortensor_tools import (
     collect_runtime_diagnostics,
+    diff_against_memory_bundle,
     evaluate_poi_quorum,
+    export_memory_bundle,
     scan_cortensor_config,
     verify_poi_quorum,
 )
 from .models import (
+    AuditDelta,
     AuditFinding,
     AuditReport,
     CriticReview,
@@ -34,6 +38,7 @@ from .scanners import (
 )
 
 __all__ = [
+    "AuditDelta",
     "AuditFinding",
     "AuditReport",
     "CriticReview",
@@ -42,9 +47,12 @@ __all__ = [
     "VERSION",
     "build_agent",
     "build_critic_subagent",
+    "build_peer_handoff_agent",
     "check_repo_hygiene",
     "collect_runtime_diagnostics",
+    "diff_against_memory_bundle",
     "evaluate_poi_quorum",
+    "export_memory_bundle",
     "format_report_markdown",
     "inspect_dependencies",
     "render_notion_html_report",

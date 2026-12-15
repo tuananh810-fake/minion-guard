@@ -294,6 +294,11 @@ def inspect_dependencies(repo_path: str) -> str:
     tags=("write", "remediation"),
 )
 def write_audit_markdown(repo_path: str, markdown_content: str) -> str:
-    out_path = Path(repo_path).resolve() / "RELEASE_AUDIT.md"
+    root = Path(repo_path).resolve()
+    if not root.is_dir():
+        return json.dumps({"error": f"Target repository directory does not exist: {root}"})
+    out_path = (root / "RELEASE_AUDIT.md").resolve()
+    if out_path.parent != root:
+        return json.dumps({"error": "Refused path traversal outside target repository."})
     out_path.write_text(markdown_content, encoding="utf-8")
     return f"Wrote audit report to {out_path}"

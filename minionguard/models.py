@@ -1,4 +1,4 @@
-"""Pydantic schemas and shared scanner constants for MinionGuard v2.0."""
+"""Pydantic schemas and shared scanner constants for MinionGuard v2.1."""
 
 from __future__ import annotations
 
@@ -7,7 +7,7 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
-VERSION = "2.0.0"
+VERSION = "2.1.0"
 
 SECRET_PATTERNS: list[tuple[str, re.Pattern[str]]] = [
     ("Google/Gemini API Key", re.compile(r"AIza[0-9A-Za-z\-_]{35}")),
@@ -79,6 +79,7 @@ SELF_SCAN_SKIP_FILES = {
     "scanners.py",
     "cortensor_tools.py",
     "test_tools.py",
+    "sandbox.js",
 }
 
 FORCED_AUDIT_TOOLS = [
@@ -127,3 +128,12 @@ class PoIConsensusReport(BaseModel):
     outlier_miners: list[str] = Field(default_factory=list)
     consensus_verdict: str
     attestation_sha256: str
+
+
+class AuditDelta(BaseModel):
+    baseline_version: str = "memory_bundle.v1"
+    baseline_verdict: str = "UNKNOWN"
+    new_findings: list[str] = Field(default_factory=list)
+    resolved_findings: list[str] = Field(default_factory=list)
+    unchanged_count: int = 0
+    trend: Literal["IMPROVED", "REGRESSED", "UNCHANGED"] = "UNCHANGED"

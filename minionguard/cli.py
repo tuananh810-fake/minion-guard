@@ -1,4 +1,4 @@
-"""CLI entrypoint for MinionGuard v2.0 (OpenMinion 0.1.26)."""
+"""CLI entrypoint for MinionGuard v2.1 (OpenMinion 0.1.26 — 10/10 Building Blocks)."""
 
 from __future__ import annotations
 
@@ -6,18 +6,24 @@ import argparse
 import json
 import os
 import sys
+import threading
 import time
 from pathlib import Path
 
 import openminion
-from openminion import AgentOutputValidationError, ProviderError, TurnTimeoutError
+from openminion import AgentOutputValidationError, MemoryBundle, ProviderError, TurnTimeoutError
 
 from .agent_runtime import (
     build_agent,
     build_critic_subagent,
     synthesize_deterministic_report,
 )
-from .cortensor_tools import collect_runtime_diagnostics, evaluate_poi_quorum
+from .cortensor_tools import (
+    collect_runtime_diagnostics,
+    diff_against_memory_bundle,
+    evaluate_poi_quorum,
+    export_memory_bundle,
+)
 from .models import AuditReport, VERSION
 from .reporters import format_report_markdown, render_notion_html_report, render_sarif_report
 
@@ -50,7 +56,11 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--model", default=None, help="Optional model override")
     parser.add_argument("--session-id", default=None, help="Session ID for OpenMinion memory/session continuity")
     parser.add_argument("--resume", action="store_true", help="Resume an existing OpenMinion session_id")
+    parser.add_argument("--stream", action="store_true", help="Stream live deltas via Agent.run_stream with cancel_event")
     parser.add_argument("--with-critic", action="store_true", help="Run read-only remediation-critic subagent after primary audit")
+    parser.add_argument("--with-handoff", action="store_true", help="Attach peer OpenMinion Handoff to remediation-critic-peer")
+    parser.add_argument("--memory-out", default=None, help="Export audit findings to an OpenMinion MemoryBundle JSON file")
+    parser.add_argument("--memory-in", default=None, help="Compare against a prior OpenMinion MemoryBundle JSON baseline")
     parser.add_argument("--doctor", action="store_true", help="Print live OpenMinion 0.1.26 SDK & APIRuntime diagnostics and exit")
     parser.add_argument("--poi-demo", action="store_true", help="Run 3-miner BFT Proof-of-Inference (PoI) quorum verification demo")
     parser.add_argument("--poi-file", default=None, help="Path to JSON array of miner outputs for PoI quorum verification")
@@ -120,26 +130,46 @@ def main(argv: list[str] | None = None) -> int:
             allow_write=args.write_report,
             structured_output=True,
             session_id=session_id,
+            include_handoff=args.with_handoff,
         )
 
-        def confirm_action(tool_name: str, tool_args: dict[str, object], call_id: str) -> bool:
+        def confirm_action(tool_name: str, tool_args: dict[str, object], approval_id: str) -> bool:
             if tool_name == "write_audit_markdown":
                 if not args.json_output:
-                    print(f"[Approval Gate] WRITE_SAFE dangerous tool requested: {tool_name} ({call_id})")
+                    print(f"[Approval Gate] WRITE_SAFE dangerous tool requested: {tool_name} (approval_id={approval_id})")
                 return os.environ.get("MINIONGUARD_AUTO_APPROVE") == "1"
             if not args.json_output:
                 print(f"[Tool Approved] {tool_name}({tool_args})")
             return True
 
         prompt = f"Audit the repository at '{target}' using all 5 forced inspection tools and return a validated AuditReport."
+        cancel_event = threading.Event()
         try:
-            result = agent.run(
-                prompt,
-                session_id=session_id,
-                timeout_seconds=args.timeout,
-                approval_callback=confirm_action,
-                resume=args.resume,
-            )
+            if args.stream:
+                def _on_delta(delta: object) -> None:
+                    if not args.json_output:
+                        sys.stderr.write(str(delta))
+                        sys.stderr.flush()
+
+                result = agent.run_stream(
+                    prompt,
+                    session_id=session_id,
+                    on_delta=_on_delta,
+                    timeout_seconds=args.timeout,
+                    approval_callback=confirm_action,
+                    cancel_event=cancel_event,
+                    resume=args.resume,
+                )
+            else:
+                result = agent.run(
+                    prompt,
+                    session_id=session_id,
+                    timeout_seconds=args.timeout,
+                    approval_callback=confirm_action,
+                    cancel_event=cancel_event,
+                    resume=args.resume,
+                )
+
             if isinstance(getattr(result, "output", None), AuditReport):
                 report_obj = result.output
             else:
@@ -175,11 +205,25 @@ def main(argv: list[str] | None = None) -> int:
             )
 
     assert report_obj is not None
+    delta_obj = None
+    if args.memory_in:
+        prior_bundle = MemoryBundle.from_json(Path(args.memory_in).read_text(encoding="utf-8"))
+        delta_obj = diff_against_memory_bundle(report_obj, prior_bundle)
+    if args.memory_out:
+        out_mem = Path(args.memory_out).resolve()
+        out_mem.write_text(export_memory_bundle(report_obj).to_json(), encoding="utf-8")
+
     if args.json_output:
         print(report_obj.model_dump_json(indent=2))
     else:
         print("\n" + "=" * 60)
         print(format_report_markdown(report_obj))
+        if delta_obj is not None:
+            print(
+                f"\n[MemoryBundle Delta ({delta_obj.baseline_version})] "
+                f"trend={delta_obj.trend} | new={len(delta_obj.new_findings)} | "
+                f"resolved={len(delta_obj.resolved_findings)} | unchanged={delta_obj.unchanged_count}"
+            )
         print("=" * 60)
         if stats:
             print(f"[OpenMinion Run Stats] {stats}")

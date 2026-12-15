@@ -268,7 +268,7 @@ class TestMinionGuardTools(unittest.TestCase):
             self.assertEqual(rc, 1)
             sarif = json.loads(sarif_path.read_text(encoding="utf-8"))
             self.assertEqual(sarif["version"], "2.1.0")
-            self.assertEqual(sarif["runs"][0]["tool"]["driver"]["version"], "2.0.0")
+            self.assertEqual(sarif["runs"][0]["tool"]["driver"]["version"], "2.1.0")
             self.assertGreaterEqual(len(sarif["runs"][0]["results"]), 1)
 
     def test_smart_gate_short_circuits_critical_block_with_zero_llm_calls(self):
@@ -287,11 +287,17 @@ class TestMinionGuardTools(unittest.TestCase):
     def test_docs_sandbox_and_repro_parity(self):
         root = Path(__file__).resolve().parent
         docs_html = (root / "docs" / "index.html").read_text(encoding="utf-8")
-        self.assertIn("Slack Token", docs_html)
-        self.assertIn("INLINE_IGNORE_RE", docs_html)
-        self.assertIn("downloadSarif", docs_html)
-        self.assertIn("copyPrComment", docs_html)
+        docs_js = (root / "docs" / "sandbox.js").read_text(encoding="utf-8")
+        self.assertIn("styles.css?v=2.1.0", docs_html)
+        self.assertIn("sandbox.js?v=2.1.0", docs_html)
+        self.assertIn("runPoiSimulation", docs_html)
+        self.assertIn("Slack Token", docs_js)
+        self.assertIn("CORTENSOR_RULES", docs_js)
+        self.assertIn("INLINE_IGNORE_RE", docs_js)
+        self.assertIn("downloadSarif", docs_js)
+        self.assertIn("copyPrComment", docs_js)
         self.assertTrue((root / "repro" / "repro_01_policy_output_collision.py").is_file())
+        self.assertTrue((root / "repro" / "repro_04_subagent_eager_runtime.py").is_file())
         self.assertTrue((root / "docs" / "UPSTREAM_FEEDBACK.md").is_file())
 
 

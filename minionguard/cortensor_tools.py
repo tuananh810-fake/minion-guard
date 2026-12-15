@@ -1,4 +1,4 @@
-"""Cortensor-native config hygiene, PoI BFT quorum scoring, and OpenMinion runtime diagnostics."""
+"""Cortensor config hygiene, BFT PoI quorum, MemoryBundle delta tracking, and runtime diagnostics."""
 
 from __future__ import annotations
 
@@ -8,13 +8,14 @@ import math
 import re
 import sys
 from collections import Counter
+from datetime import datetime, timezone
 from pathlib import Path
 
 import openminion
-from openminion import APIRuntime, OpenMinionConfig, tool
+from openminion import APIRuntime, Agent, MemoryBundle, OpenMinionConfig, tool
 
-from .models import INLINE_IGNORE_RE, PoIConsensusReport, SELF_SCAN_SKIP_FILES
-from .scanners import iter_text_files
+from .models import AuditDelta, AuditReport, INLINE_IGNORE_RE, PoIConsensusReport, SELF_SCAN_SKIP_FILES, VERSION
+from .scanners import _get_git_changed_files, iter_text_files
 
 CORTENSOR_HAZARD_RULES: list[tuple[str, str, re.Pattern[str], str]] = [
     (
@@ -51,16 +52,22 @@ CORTENSOR_HAZARD_RULES: list[tuple[str, str, re.Pattern[str], str]] = [
     idempotent=True,
     tags=("cortensor", "openminion", "security", "read-only"),
 )
-def scan_cortensor_config(repo_path: str, max_files: int = 150) -> str:
+def scan_cortensor_config(
+    repo_path: str,
+    max_files: int = 150,
+    changed_only: bool = False,
+    staged_only: bool = False,
+) -> str:
     root = Path(repo_path).resolve()
     if not root.exists():
         return json.dumps({"error": f"Path does not exist: {root}"})
 
+    only_files = _get_git_changed_files(root, staged_only=staged_only) if (changed_only or staged_only) else None
     hazards: list[dict[str, str | int]] = []
     scanned = 0
     suppressed = 0
     target_exts = {".json", ".yaml", ".yml", ".toml", ".env", ".py", ".sh", ".ps1", ".ini", ".cfg"}
-    for path, rel in iter_text_files(root, max_files=max_files):
+    for path, rel in iter_text_files(root, max_files=max_files, only_files=only_files):
         if rel.name in SELF_SCAN_SKIP_FILES:
             continue
         if path.suffix.lower() not in target_exts and not rel.name.startswith(".env"):
@@ -90,7 +97,12 @@ def scan_cortensor_config(repo_path: str, max_files: int = 150) -> str:
                     }
                 )
     return json.dumps(
-        {"scanned_config_files": scanned, "suppressed_count": suppressed, "cortensor_hazards": hazards},
+        {
+            "scanned_config_files": scanned,
+            "scope": "staged" if staged_only else ("diff" if changed_only else "full"),
+            "suppressed_count": suppressed,
+            "cortensor_hazards": hazards,
+        },
         indent=2,
     )
 
@@ -156,7 +168,6 @@ def evaluate_poi_quorum(
                 agree_counts[i] += 1
                 agree_counts[j] += 1
 
-    # BFT 2/3 quorum threshold
     needed_peers = max(1, math.ceil((2 * n) / 3) - 1)
     inliers = [i for i, c in enumerate(agree_counts) if c >= needed_peers]
     outliers = [str(miner_outputs[i].get("miner_id", f"miner-{i+1}")) for i in range(n) if i not in inliers]
@@ -204,20 +215,76 @@ def verify_poi_quorum(miner_outputs_json: str) -> str:
     return report.model_dump_json(indent=2)
 
 
+def export_memory_bundle(report: AuditReport) -> MemoryBundle:
+    """Serialize an AuditReport into a portable OpenMinion MemoryBundle (memory_bundle.v1)."""
+    items = [
+        {
+            "key": f"{f.severity}:{f.category}:{f.file or ''}:{int(f.line or 0)}",
+            "severity": f.severity,
+            "category": f.category,
+            "file": f.file or "",
+            "line": int(f.line or 0),
+            "message": f.message,
+        }
+        for f in report.findings
+    ]
+    return MemoryBundle(
+        items=items,
+        metadata={
+            "tool": "MinionGuard",
+            "tool_version": VERSION,
+            "target_path": report.target_path,
+            "verdict": report.verdict,
+            "risk_score": report.risk_score,
+            "captured_at": datetime.now(timezone.utc).isoformat(),
+        },
+    )
+
+
+def diff_against_memory_bundle(report: AuditReport, prior: MemoryBundle) -> AuditDelta:
+    """Compare current AuditReport findings against a prior OpenMinion MemoryBundle."""
+    cur_keys = {f"{f.severity}:{f.category}:{f.file or ''}:{int(f.line or 0)}" for f in report.findings}
+    prev_keys = {str(it.get("key", "")) for it in (prior.items or []) if it.get("key")}
+    new_f = sorted(cur_keys - prev_keys)
+    res_f = sorted(prev_keys - cur_keys)
+    unchanged = len(cur_keys & prev_keys)
+    if new_f and not res_f:
+        trend = "REGRESSED"
+    elif res_f and not new_f:
+        trend = "IMPROVED"
+    elif len(new_f) > len(res_f):
+        trend = "REGRESSED"
+    elif len(res_f) > len(new_f):
+        trend = "IMPROVED"
+    else:
+        trend = "UNCHANGED"
+    return AuditDelta(
+        baseline_version=prior.version,
+        baseline_verdict=str((prior.metadata or {}).get("verdict", "UNKNOWN")),
+        new_findings=new_f,
+        resolved_findings=res_f,
+        unchanged_count=unchanged,
+        trend=trend,
+    )
+
+
 def collect_runtime_diagnostics() -> dict[str, object]:
     """Inspect live OpenMinion 0.1.26 SDK & APIRuntime building-block capabilities."""
     lazy_exports = sorted(getattr(openminion, "_LAZY_EXPORTS", {}).keys())
     api_methods = sorted(m for m in dir(APIRuntime) if not m.startswith("_"))
-    has_config_cls = OpenMinionConfig is not None
     return {
         "python_version": sys.version.split()[0],
+        "minionguard_version": VERSION,
         "openminion_version": getattr(openminion, "__version__", "unknown"),
         "lazy_exports_count": len(lazy_exports),
         "lazy_exports": lazy_exports,
         "supports_subagent": "subagent" in lazy_exports,
         "supports_handoff": "Handoff" in lazy_exports,
+        "supports_memory_bundle": "MemoryBundle" in lazy_exports,
+        "supports_run_stream": hasattr(Agent, "run_stream"),
         "supports_api_runtime": "APIRuntime" in lazy_exports,
-        "supports_config_class": has_config_cls,
+        "supports_config_class": OpenMinionConfig is not None,
+        "approval_callback_contract": "(tool_name: str, tool_args: dict[str, Any], approval_id: str) -> bool | Awaitable[bool]",
         "api_runtime_diagnostics_methods": [
             m
             for m in (

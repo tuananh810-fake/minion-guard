@@ -1,8 +1,9 @@
-"""Backward-compatible CLI & module entrypoint for MinionGuard v2.0."""
+"""Backward-compatible CLI & module entrypoint for MinionGuard v2.1."""
 
 from __future__ import annotations
 
 from minionguard import (
+    AuditDelta,
     AuditFinding,
     AuditReport,
     CriticReview,
@@ -11,9 +12,12 @@ from minionguard import (
     VERSION,
     build_agent,
     build_critic_subagent,
+    build_peer_handoff_agent,
     check_repo_hygiene,
     collect_runtime_diagnostics,
+    diff_against_memory_bundle,
     evaluate_poi_quorum,
+    export_memory_bundle,
     format_report_markdown,
     inspect_dependencies,
     render_notion_html_report,
@@ -29,6 +33,7 @@ from minionguard import (
 from minionguard.cli import main, should_fail_gate
 
 __all__ = [
+    "AuditDelta",
     "AuditFinding",
     "AuditReport",
     "CriticReview",
@@ -37,9 +42,12 @@ __all__ = [
     "VERSION",
     "build_agent",
     "build_critic_subagent",
+    "build_peer_handoff_agent",
     "check_repo_hygiene",
     "collect_runtime_diagnostics",
+    "diff_against_memory_bundle",
     "evaluate_poi_quorum",
+    "export_memory_bundle",
     "format_report_markdown",
     "inspect_dependencies",
     "main",

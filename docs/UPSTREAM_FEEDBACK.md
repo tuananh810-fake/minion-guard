@@ -1,28 +1,32 @@
-# Upstream OpenMinion 0.1.26 Filed Issues & PR Specification (`openminion/openminion`)
+# Upstream OpenMinion 0.1.26 Filed Issues & Maintainer Dialogue (`openminion/openminion`)
 
-The following 4 concrete engineering findings were discovered and reproduced while building **MinionGuard v2.0** on `openminion==0.1.26` (Python 3.14.6 + Windows 11 & Linux CI). Minimal standalone reproductions live in `repro/`, and the top SDK defects have been filed directly upstream:
-- **Filed Issue #1177:** https://github.com/openminion/openminion/issues/1177 (`subagent()` eager `_ensure_runtime()` breaks offline CI)
-- **Filed Issue #1178:** https://github.com/openminion/openminion/issues/1178 (`output_type` / policy confirmation collision + missing `ApprovalCallback` export)
+Four concrete SDK findings were discovered and reproduced while building **MinionGuard v2.1** on `openminion==0.1.26` (Python 3.14.6 on Windows 11 + Python 3.12 on Ubuntu CI). Minimal standalone repro scripts live in `repro/`, and the top defects were filed upstream with active maintainer review:
+
+- **Filed Issue #1177 (CONFIRMED by maintainer `@wireindevice` on `9240d6d7`):** https://github.com/openminion/openminion/issues/1177
+  - *Follow-up lifecycle design proposal posted:* https://github.com/openminion/openminion/issues/1177#issuecomment-7738599352
+- **Filed Issue #1178 (Reviewed by `@wireindevice`, kept open for public `ApprovalCallback` typing export; policy-outcome collision cross-linked to `#883`):** https://github.com/openminion/openminion/issues/1178
+  - *Follow-up contract correction (`approval_id` + `bool | Awaitable[bool]`) posted:* https://github.com/openminion/openminion/issues/1178#issuecomment-7738600511
 
 ---
 
-## Finding 1 — Separate `PolicyApprovalRequiredError` from `AgentOutputValidationError`
-- **Repro:** `python repro/repro_01_policy_output_collision.py`
-- **Observed:** When `Agent(..., output_type=AuditReport)` invokes a custom `@tool` without `approval_callback`, OpenMinion returns a plain-text confirmation prompt (`"openminion: Policy confirmation required..."`) and feeds that string into Pydantic validation, raising a misleading `AgentOutputValidationError`.
-- **Proposed Fix:** Introduce `PolicyApprovalRequiredError(tool_name, tool_args, call_id)` exported from `openminion` and raise it before invoking `output_type.model_validate_json(...)`.
+## Finding 1 — `subagent()` Eagerly Bootstraps `APIRuntime` at Construction Time (`#1177` — Confirmed)
+- **Repro:** `python repro/repro_04_subagent_eager_runtime.py`
+- **Observed (`openminion/api/handoff.py:295`):** Unlike `Agent(...)` (and `Handoff(...)`), which defer `_ensure_runtime()` until `.run()` / `.run_stream()`, `subagent(parent, ...)` immediately invokes `parent._ensure_runtime()` during construction, raising `ConfigManagerError` / `ProviderError` in offline CI tests.
+- **Maintainer Status:** Confirmed on dev commit `9240d6d7` by `@wireindevice`.
+- **Proposed Lifecycle Contract (posted in `#1177`):** Keep all synchronous validation eager (`has_delegated_ancestor`, `memory_posture`, `_bounded_timeout_seconds` / `#1151` `deadline_iso`, `SubagentRunContext`), store `_parent_runtime_owner = parent` with `_owns_runtime = False`, resolve `parent._ensure_runtime()` lazily on first execution, and guard delayed child runs with `parent._closed` so `parent.close()` deterministically prevents orphan runtimes.
 
-## Finding 2 — Export Typed `ApprovalCallback` & Auto-Approve `READ_ONLY` + `idempotent=True` Option
+## Finding 2 — Export Public `ApprovalCallback` Alias & Document `(tool_name, tool_args, approval_id)` (`#1178`)
 - **Repro:** `python repro/repro_02_approval_callback_arity.py`
-- **Observed:** `approval_callback` is invoked with 3 positional arguments `(tool_name, tool_args, call_id)` even for `min_scope="READ_ONLY", idempotent=True, dangerous=False` custom tools, yet no `ApprovalCallback` Protocol is exported in `openminion._LAZY_EXPORTS`.
-- **Proposed Fix:** Export `ApprovalCallback = Callable[[str, dict[str, Any], str], bool]` from top-level `openminion` and add `auto_approve_read_only: bool = False` on `Agent.run(...)`.
+- **Observed:** `openminion.api.agent._ApprovalCallback` is `Callable[[str, dict[str, Any], str], bool | Awaitable[bool]]` (3rd arg is `approval_id`), but is not re-exported in `openminion._LAZY_EXPORTS`. Downstream typed callers of `Agent.run` / `Agent.run_stream` must either import a private symbol or hand-write the alias.
+- **Proposed Fix:** Re-export the exact existing `ApprovalCallback` alias (preserving `bool | Awaitable[bool]`) from top-level `openminion` and document `(tool_name, tool_args, approval_id)` in `Agent.run` / `Agent.run_stream` docstrings.
 
-## Finding 3 — Add `openminion setup --check-tools` & Per-Step Timeouts for Thinking / Open-Weight Models
+## Finding 3 — Policy Confirmation String Collides with `output_type` Validation (Tracked Upstream in `#883`)
+- **Repro:** `python repro/repro_01_policy_output_collision.py`
+- **Observed:** When `Agent(..., output_type=AuditReport)` triggers policy confirmation without `approval_callback`, the confirmation prompt text is coerced into `output_type.model_validate_json(...)`, raising `AgentOutputValidationError`. MinionGuard installs an explicit 3-arg `approval_callback` and a deterministic fallback guard.
+
+## Finding 4 — Need `openminion setup --check-tools` & Per-Step Timeouts for Thinking / Open-Weight Models
 - **Repro:** `python repro/repro_03_gemma4_forced_tools_probe.py`
 - **Observed:**
   - `gemma-4-26b-a4b-it` passes `--check-provider` (`2.8s`) but stalls on strict `forced_tools` + `output_type` until `TurnTimeoutError` (`25s`).
   - `gemini-3.6-flash` (thinking) executes all tools cleanly (`tool_errors: 0`) but hits single-turn wall-clock `TurnTimeoutError` at `40s`.
 - **Proposed Fix:** Add `openminion setup --check-tools` (1 trivial `@tool` + Pydantic schema round-trip) and a `step_timeout_seconds` option distinct from total `timeout_seconds`, plus opt-in `--retries` / `--fallback-provider` for `cortensor-portal`.
-
-## Finding 4 — `subagent()` Eagerly Bootstraps `APIRuntime` at Construction Time (Breaks Offline Graph Tests)
-- **Observed (`openminion/api/handoff.py:295`):** Unlike `Agent(...)`, which defers `_ensure_runtime()` until `.run()`, calling `subagent(parent, ...)` immediately invokes `parent._ensure_runtime()`, raising `ProviderError` in offline unit tests / CI environments without live API keys.
-- **Proposed Fix:** Make `subagent(...)` inherit `parent._runtime` lazily (or defer `_ensure_runtime()` until the subagent's `.run()` call), keeping agent-graph construction 100% testable offline in CI.

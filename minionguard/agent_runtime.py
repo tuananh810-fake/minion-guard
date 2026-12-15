@@ -6,7 +6,7 @@ import json
 from pathlib import Path
 from typing import Literal
 
-from openminion import Agent, subagent, tool
+from openminion import Agent, Handoff, subagent, tool
 
 from .cortensor_tools import scan_cortensor_config
 from .models import AuditFinding, AuditReport, CriticReview, FORCED_AUDIT_TOOLS
@@ -38,7 +38,7 @@ def synthesize_deterministic_report(
     code = json.loads(invoke_tool(scan_code_risks, target, changed_only=changed_only, staged_only=staged_only))
     hyg = json.loads(invoke_tool(check_repo_hygiene, target))
     dep = json.loads(invoke_tool(inspect_dependencies, target))
-    cort = json.loads(invoke_tool(scan_cortensor_config, target))
+    cort = json.loads(invoke_tool(scan_cortensor_config, target, changed_only=changed_only, staged_only=staged_only))
 
     suppressed_total = (
         int(sec.get("suppressed_count", 0))
@@ -205,11 +205,26 @@ def verify_evidence_claims(repo_path: str, proposed_report_json: str) -> str:
     return review.model_dump_json(indent=2)
 
 
+def build_peer_handoff_agent(model: str | None = None) -> Agent:
+    """Build an offline-constructible peer critic Agent for OpenMinion Handoff delegation."""
+    return Agent(
+        name="remediation-critic-peer",
+        instructions=(
+            "You are a read-only evidence critic peer agent. Call verify_evidence_claims on the "
+            "proposed AuditReport JSON and return a strict CriticReview without modifying files."
+        ),
+        tools=[verify_evidence_claims],
+        output_type=CriticReview,
+        model=model,
+    )
+
+
 def build_agent(
     model: str | None = None,
     allow_write: bool = False,
     structured_output: bool = True,
     session_id: str | None = None,
+    include_handoff: bool = False,
 ) -> Agent:
     tools = [
         scan_secrets,
@@ -221,8 +236,19 @@ def build_agent(
     if allow_write:
         tools.append(write_audit_markdown)
 
+    handoffs = None
+    if include_handoff:
+        peer = build_peer_handoff_agent(model=model)
+        handoffs = [
+            Handoff(
+                target=peer,
+                name="transfer_to_remediation_critic",
+                description="Hand off final AuditReport JSON to read-only remediation critic for evidence verification.",
+            )
+        ]
+
     instructions = (
-        "You are MinionGuard v2.0, a pre-release security and Cortensor/OpenMinion readiness auditor. "
+        "You are MinionGuard v2.1, a pre-release security and Cortensor/OpenMinion readiness auditor. "
         "Always run all 5 forced read-only scanners before returning AuditReport. "
         "Verdict MUST be BLOCK if any secret_hits > 0, critical cortensor_hazards > 0, or env_tracked_by_git is true; "
         "WARN if warnings exist; otherwise PASS with risk_score 0. Never invent findings."
@@ -232,6 +258,7 @@ def build_agent(
         instructions=instructions,
         tools=tools,
         forced_tools=list(FORCED_AUDIT_TOOLS),
+        handoffs=handoffs,
         output_type=AuditReport if structured_output else None,
         model=model,
         session_id=session_id,
