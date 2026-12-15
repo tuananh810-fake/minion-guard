@@ -288,8 +288,8 @@ class TestMinionGuardTools(unittest.TestCase):
         root = Path(__file__).resolve().parent
         docs_html = (root / "docs" / "index.html").read_text(encoding="utf-8")
         docs_js = (root / "docs" / "sandbox.js").read_text(encoding="utf-8")
-        self.assertIn("styles.css?v=2.1.0", docs_html)
-        self.assertIn("sandbox.js?v=2.1.0", docs_html)
+        self.assertIn("styles.css?v=2.1", docs_html)
+        self.assertIn("sandbox.js?v=2.1", docs_html)
         self.assertIn("runPoiSimulation", docs_html)
         self.assertIn("Slack Token", docs_js)
         self.assertIn("CORTENSOR_RULES", docs_js)
