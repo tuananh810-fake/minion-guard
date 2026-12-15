@@ -3,7 +3,7 @@
 Built for **Cortensor Hackathon #5** on `openminion==0.1.26` — exercising **all 10/10 OpenMinion 0.1.26 building blocks** with **25/25 automated tests**, **4 standalone SDK bug repros**, and **active upstream maintainer review** (`openminion/openminion#1177` confirmed on `9240d6d7`, `#1178` contract refined with `@wireindevice`).
 
 - **Live Interactive Sandbox (Auditor + Live 3-Miner BFT PoI Simulator + 1080p Video):** https://tuananh810-fake.github.io/minion-guard/
-- **Direct 1080p Walkthrough MP4:** https://github.com/tuananh810-fake/minion-guard/releases/download/v2.0.0/minionguard_v20_demo.mp4
+- **Direct 1080p Walkthrough MP4 (v2.1.0 Release):** https://github.com/tuananh810-fake/minion-guard/releases/download/v2.1.0/minionguard_v21_demo.mp4
 - **Automated Test Suite (`25/25 PASS` + GitHub Actions CI):** `python -m unittest discover -s . -p "test_*.py" -v`
 - **Filed Upstream Issues & Maintainer Dialogue (`docs/UPSTREAM_FEEDBACK.md`):**
   - [`openminion/openminion#1177`](https://github.com/openminion/openminion/issues/1177) — **Confirmed on dev `9240d6d7`** by `@wireindevice`: `subagent()` eagerly calls `parent._ensure_runtime()` at construction; deferred single-owner lifecycle proposal posted in [`#issuecomment-7738599352`](https://github.com/openminion/openminion/issues/1177#issuecomment-7738599352).

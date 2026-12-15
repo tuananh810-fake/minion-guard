@@ -158,6 +158,7 @@ class MinionGuardV21Tests(unittest.TestCase):
             "docs/index.html",
             "docs/styles.css",
             "docs/sandbox.js",
+            "docs/poi-sim.js",
             "test_tools.py",
             "test_v21_blocks.py",
         ]

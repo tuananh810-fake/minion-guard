@@ -5,102 +5,147 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>MinionGuard v2.1 — OpenMinion 0.1.26 Pre-Release Security &amp; BFT PoI Agent</title>
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%2337352f'/><text x='50%25' y='54%25' dominant-baseline='middle' text-anchor='middle' fill='white' font-family='sans-serif' font-weight='700' font-size='18'>M</text></svg>" />
-  <link rel="stylesheet" href="./styles.css?v=2.1.1" />
+  <link rel="stylesheet" href="./styles.css?v=2.1.2" />
 </head>
 <body>
-  <main class="wrap">
-    <div class="kicker">Cortensor Hackathon #5 • OpenMinion 0.1.26 Python SDK • v2.1 (10/10 Blocks · 25/25 Tests)</div>
-    <h1>MinionGuard v2.1 — Pre-Release Security, Cortensor Config &amp; PoI Quorum Agent</h1>
-    <p class="lead">
-      Modular local-first DevSecOps auditor exercising all <strong>10/10 OpenMinion 0.1.26 building blocks</strong>: 5 forced <code>READ_ONLY</code> <code>@tool</code> scanners (including <code>scan_cortensor_config</code>), 3-Miner BFT PoI Quorum (Cosine + JSD + SHA-256), read-only <code>remediation-critic</code> <code>subagent</code> + peer <code>Handoff</code>, <code>MemoryBundle</code> audit delta tracking, <code>Agent.run_stream</code>, <code>--doctor</code>, Smart Cost Guard, and SARIF 2.1.0 export.
-    </p>
-
-    <div class="links">
-      <a class="btn btn-primary" href="https://github.com/tuananh810-fake/minion-guard" target="_blank" rel="noopener">GitHub Repository ↗</a>
-      <a class="btn" href="https://github.com/tuananh810-fake/minion-guard/releases/download/v2.0.0/minionguard_v20_demo.mp4" target="_blank" rel="noopener">1080p Demo Video ↗</a>
-      <a class="btn" href="https://dorahacks.io/build/54300" target="_blank" rel="noopener">DoraHacks BUIDL #54300 ↗</a>
-      <a class="btn" href="https://github.com/openminion/openminion/issues/1177" target="_blank" rel="noopener">Confirmed Issue #1177 ↗</a>
-      <a class="btn" href="https://github.com/openminion/openminion/issues/1178" target="_blank" rel="noopener">Reviewed Issue #1178 ↗</a>
+  <nav class="topbar" aria-label="Primary navigation">
+    <div class="topbar-brand">
+      <span class="brand-mark">M</span>
+      <span>MinionGuard</span>
+      <span class="ver-pill mono">v2.1</span>
     </div>
+    <div class="topbar-nav">
+      <a href="#auditor">Auditor</a>
+      <a href="#poi">PoI Quorum</a>
+      <a href="#blocks">10/10 Blocks</a>
+      <a href="#demo">Video</a>
+    </div>
+    <div class="status-pill mono">
+      <span class="status-dot"></span>
+      <span>10/10 Blocks · 25/25 CI</span>
+    </div>
+  </nav>
 
-    <!-- SECTION 1: INTERACTIVE BROWSER AUDITOR -->
-    <section class="panel">
-      <div class="panel-head">
-        <h2 style="margin:0;">1. Interactive Pre-Release &amp; Cortensor Config Auditor</h2>
-        <span class="pill pill-pass mono">Mirrors minionguard v2.1.0 · $0.0000 Local Gate</span>
+  <main class="wrap">
+    <header style="margin-bottom: 22px;">
+      <div class="kicker">Cortensor Hackathon #5 • OpenMinion 0.1.26 Python SDK • Confirmed Upstream Issue #1177</div>
+      <h1>Pre-Release Security, Cortensor Config &amp; PoI Quorum Agent</h1>
+      <p class="lead">
+        Local-first DevSecOps auditor exercising all <strong>10/10 OpenMinion 0.1.26 building blocks</strong>: 5 forced <code>READ_ONLY</code> scanners, 3-Miner BFT PoI Quorum, bounded <code>subagent</code> + peer <code>Handoff</code>, <code>MemoryBundle</code> delta tracking, <code>Agent.run_stream</code>, Smart Cost Guard, and SARIF 2.1.0.
+      </p>
+
+      <div class="links">
+        <a class="btn btn-primary" href="https://github.com/tuananh810-fake/minion-guard" target="_blank" rel="noopener">GitHub Repo ↗</a>
+        <a class="btn" href="https://github.com/tuananh810-fake/minion-guard/releases/download/v2.1.0/minionguard_v21_demo.mp4" target="_blank" rel="noopener">1080p Video v2.1 ↗</a>
+        <a class="btn" href="https://dorahacks.io/build/54300" target="_blank" rel="noopener">BUIDL #54300 ↗</a>
+        <a class="btn" href="https://github.com/openminion/openminion/issues/1177" target="_blank" rel="noopener">Issue #1177 ↗</a>
+        <a class="btn" href="https://github.com/openminion/openminion/issues/1178" target="_blank" rel="noopener">Issue #1178 ↗</a>
       </div>
-      <p style="margin-bottom:12px;">Test secrets, Cortensor/OpenMinion config hazards, SAST risks, or upload any local file (100% browser-only). Supports <code># minionguard: ignore</code>, GitHub PR Markdown comments, and SARIF 2.1.0.</p>
+    </header>
+
+    <!-- SECTION 1: INTERACTIVE AUDITOR + MEMORYBUNDLE DELTA -->
+    <section class="panel" id="auditor">
+      <div class="panel-head">
+        <h2 style="margin:0;">1. Pre-Release &amp; Cortensor Config Auditor</h2>
+        <span class="pill pill-pass mono">Mirrors v2.1.0 · $0.00 Local Gate</span>
+      </div>
+      <p style="margin-bottom:10px;">Pick a preset, paste code (<code>Ctrl+Enter</code> to run), or upload a local file (100% browser-only). Supports <code># minionguard: ignore</code>, OpenMinion <code>MemoryBundle</code> delta diffing, and SARIF 2.1.0.</p>
 
       <div class="preset-bar" id="presetBar">
-        <button type="button" class="chip active" onclick="loadPreset('vuln', this)">1. Secret Leak (BLOCK)</button>
-        <button type="button" class="chip" onclick="loadPreset('cortensor', this)">2. Cortensor Config Hazard (BLOCK)</button>
-        <button type="button" class="chip" onclick="loadPreset('sast', this)">3. Shell Injection &amp; DB Leak (BLOCK)</button>
-        <button type="button" class="chip" onclick="loadPreset('ignore', this)">4. Inline Ignore Fixture (PASS)</button>
-        <button type="button" class="chip" onclick="loadPreset('clean', this)">5. Clean Release (PASS)</button>
-        <label class="chip" style="margin-left:auto;cursor:pointer;">
-          Upload Local File
-          <input type="file" id="localFileInput" style="display:none;" onchange="loadLocalFile(event)" />
-        </label>
+        <button type="button" class="chip active" data-preset="vuln" onclick="loadPreset('vuln', this)">1. Secret Leak (BLOCK)</button>
+        <button type="button" class="chip" data-preset="cortensor" onclick="loadPreset('cortensor', this)">2. Cortensor Config (BLOCK)</button>
+        <button type="button" class="chip" data-preset="sast" onclick="loadPreset('sast', this)">3. SAST &amp; DB Leak (BLOCK)</button>
+        <button type="button" class="chip" data-preset="ignore" onclick="loadPreset('ignore', this)">4. Inline Ignore (PASS)</button>
+        <button type="button" class="chip" data-preset="clean" onclick="loadPreset('clean', this)">5. Clean Release (PASS)</button>
       </div>
 
-      <textarea id="codeInput" class="mono" aria-label="Code snippet to audit"></textarea>
+      <textarea id="codeInput" class="mono" aria-label="Code snippet to audit" onkeydown="if((event.ctrlKey||event.metaKey)&&event.key==='Enter'){event.preventDefault();runBrowserAudit();}"></textarea>
 
       <div class="checks">
-        <label><input type="checkbox" id="chkReadme" /> README.md</label>
-        <label><input type="checkbox" id="chkLicense" /> LICENSE</label>
-        <label><input type="checkbox" id="chkGitignore" /> .gitignore blocks .env</label>
-        <label><input type="checkbox" id="chkPinned" /> Dependencies pinned</label>
+        <label><input type="checkbox" id="chkReadme" onchange="runBrowserAudit()" /> README.md</label>
+        <label><input type="checkbox" id="chkLicense" onchange="runBrowserAudit()" /> LICENSE</label>
+        <label><input type="checkbox" id="chkGitignore" onchange="runBrowserAudit()" /> .gitignore blocks .env</label>
+        <label><input type="checkbox" id="chkPinned" onchange="runBrowserAudit()" /> Dependencies pinned</label>
       </div>
 
       <div class="actions">
-        <button type="button" class="btn btn-primary" onclick="runBrowserAudit()">Run MinionGuard Audit</button>
-        <button type="button" class="btn" onclick="copyPrComment()">Copy GitHub PR Comment</button>
+        <button type="button" class="btn btn-primary" onclick="runBrowserAudit()">Run Audit</button>
+        <button type="button" class="btn" onclick="saveMemoryBaseline()">Save MemoryBundle Baseline</button>
+        <button type="button" class="btn" onclick="copyPrComment()">Copy PR Comment</button>
         <button type="button" class="btn" onclick="downloadSarif()">Download SARIF 2.1.0</button>
-        <span id="copyToast" class="mono" style="font-size:12px;color:var(--green);"></span>
+        <button type="button" class="btn" onclick="copyShareLink()">Share Link</button>
+        <label class="btn file-btn">
+          Upload File
+          <input type="file" id="localFileInput" style="position:absolute;width:1px;height:1px;opacity:0;" onchange="loadLocalFile(event)" />
+        </label>
+        <span id="copyToast" role="status" aria-live="polite" class="mono" style="font-size:12px;color:var(--green);"></span>
       </div>
 
-      <div id="auditOutput" style="margin-top:16px;"></div>
+      <div id="auditOutput" aria-live="polite" style="margin-top:14px;"></div>
     </section>
 
-    <!-- SECTION 2: LIVE 3-MINER BFT POI QUORUM PLAYGROUND -->
-    <section class="panel">
+    <!-- SECTION 2: LIVE 3-MINER BFT POI QUORUM SIMULATOR -->
+    <section class="panel" id="poi">
       <div class="panel-head">
-        <h2 style="margin:0;">2. Live 3-Miner BFT Proof-of-Inference (PoI) Quorum Simulator</h2>
-        <span class="pill pill-pass mono">Cosine Similarity + Jensen-Shannon Divergence + SHA-256</span>
+        <h2 style="margin:0;">2. 3-Miner BFT Proof-of-Inference (PoI) Quorum Simulator</h2>
+        <span class="pill pill-pass mono">Cosine + JSD + SHA-256</span>
       </div>
-      <p style="margin-bottom:10px;">Mirrors <code>minionguard/cortensor_tools.py:evaluate_poi_quorum</code> directly in the browser. Edit any miner output or pick a scenario to watch Byzantine outlier isolation and fail-closed <code>SPLIT_FAIL</code> handling live.</p>
+      <p style="margin-bottom:10px;">Mirrors <code>minionguard/cortensor_tools.py:evaluate_poi_quorum</code> in the browser. Edit any miner verdict or text to test Byzantine outlier isolation and fail-closed <code>SPLIT_FAIL</code> live.</p>
 
       <div class="preset-bar" id="poiPresetBar">
-        <button type="button" class="chip active" onclick="loadPoiPreset('byzantine', this)">1. 2/3 Quorum + Byzantine Outlier</button>
-        <button type="button" class="chip" onclick="loadPoiPreset('unanimous', this)">2. 3/3 Unanimous PASS</button>
-        <button type="button" class="chip" onclick="loadPoiPreset('split', this)">3. Split-Brain (Fail-Closed)</button>
+        <button type="button" class="chip active" data-poi="byzantine" onclick="loadPoiPreset('byzantine', this)">1. 2/3 Quorum + Byzantine Outlier</button>
+        <button type="button" class="chip" data-poi="unanimous" onclick="loadPoiPreset('unanimous', this)">2. 3/3 Unanimous PASS</button>
+        <button type="button" class="chip" data-poi="split" onclick="loadPoiPreset('split', this)">3. Split-Brain (Fail-Closed)</button>
       </div>
 
       <div class="grid-3">
         <div class="card miner-card">
           <label id="m1Label" for="m1Text">cortensor-miner-1</label>
-          <select id="m1Verdict" onchange="runPoiSimulation()"><option>BLOCK</option><option>WARN</option><option>PASS</option></select>
+          <select id="m1Verdict" aria-label="Miner 1 verdict" onchange="runPoiSimulation()"><option>BLOCK</option><option>WARN</option><option>PASS</option></select>
           <textarea id="m1Text" class="mono" oninput="runPoiSimulation()"></textarea>
         </div>
         <div class="card miner-card">
           <label id="m2Label" for="m2Text">cortensor-miner-2</label>
-          <select id="m2Verdict" onchange="runPoiSimulation()"><option>BLOCK</option><option>WARN</option><option>PASS</option></select>
+          <select id="m2Verdict" aria-label="Miner 2 verdict" onchange="runPoiSimulation()"><option>BLOCK</option><option>WARN</option><option>PASS</option></select>
           <textarea id="m2Text" class="mono" oninput="runPoiSimulation()"></textarea>
         </div>
         <div class="card miner-card">
           <label id="m3Label" for="m3Text">cortensor-miner-3-byzantine</label>
-          <select id="m3Verdict" onchange="runPoiSimulation()"><option>BLOCK</option><option>WARN</option><option>PASS</option></select>
+          <select id="m3Verdict" aria-label="Miner 3 verdict" onchange="runPoiSimulation()"><option>BLOCK</option><option>WARN</option><option>PASS</option></select>
           <textarea id="m3Text" class="mono" oninput="runPoiSimulation()"></textarea>
         </div>
       </div>
 
-      <div id="poiOutput"></div>
+      <div id="poiOutput" aria-live="polite"></div>
     </section>
 
-    <!-- 1080p WALKTHROUGH VIDEO -->
-    <div class="video-card">
-      <div style="font-size:13px;font-weight:600;margin-bottom:10px;color:var(--muted);">1080p Walkthrough Video (--doctor, 3-Miner BFT PoI, Critic Subagent &amp; Upstream SDK Issues)</div>
-      <video controls playsinline preload="metadata" src="https://github.com/tuananh810-fake/minion-guard/releases/download/v2.0.0/minionguard_v20_demo.mp4"></video>
+    <!-- SECTION 3: 10/10 OPENMINION BUILDING BLOCKS MATRIX -->
+    <section class="panel" id="blocks">
+      <div class="panel-head">
+        <h2 style="margin:0;">3. All 10/10 OpenMinion 0.1.26 Building Blocks Covered</h2>
+        <span class="pill pill-pass mono">25/25 Automated CI Tests</span>
+      </div>
+      <div class="blocks-grid">
+        <div class="block-item"><strong>1. Execution &amp; <code>forced_tools</code>:</strong> 5 read-only scanners forced before report</div>
+        <div class="block-item"><strong>2. Structured <code>output_type</code>:</strong> Pydantic <code>AuditReport</code>, <code>CriticReview</code>, <code>AuditDelta</code></div>
+        <div class="block-item"><strong>3. Models &amp; Providers:</strong> Benchmarked Gemini Flash-Lite, 3.6-Flash &amp; Gemma 4</div>
+        <div class="block-item"><strong>4. Scoped <code>@tool</code>:</strong> 7 typed tools splitting <code>READ_ONLY</code> vs <code>WRITE_SAFE</code></div>
+        <div class="block-item"><strong>5. <code>approval_callback</code>:</strong> Exact 3-arg <code>(tool, args, approval_id)</code> contract (<code>#1178</code>)</div>
+        <div class="block-item"><strong>6. Bounded <code>subagent</code>:</strong> Read-only <code>remediation-critic</code> (<code>#1177</code> confirmed)</div>
+        <div class="block-item"><strong>7. Peer <code>Handoff</code>:</strong> Offline-constructible <code>--with-handoff</code> critic peer</div>
+        <div class="block-item"><strong>8. <code>MemoryBundle</code>:</strong> <code>--memory-out</code> / <code>--memory-in</code> finding delta tracking</div>
+        <div class="block-item"><strong>9. Sessions &amp; <code>run_stream</code>:</strong> <code>--session-id</code>, <code>--resume</code>, <code>--stream</code> + <code>cancel_event</code></div>
+        <div class="block-item"><strong>10. Diagnostics (<code>--doctor</code>):</strong> Live <code>APIRuntime</code> capability &amp; posture probe</div>
+      </div>
+    </section>
+
+    <!-- SECTION 4: 1080p WALKTHROUGH VIDEO WITH POSTER -->
+    <div class="video-card" id="demo">
+      <div class="panel-head" style="margin-bottom:8px;">
+        <h2 style="margin:0;font-size:15.5px;">4. 1080p Walkthrough Video (CLI <code>--doctor</code>, BFT PoI &amp; Upstream Issues)</h2>
+        <a class="btn" style="padding:4px 10px;font-size:12px;" href="https://github.com/tuananh810-fake/minion-guard/releases/download/v2.1.0/minionguard_v21_demo.mp4" target="_blank" rel="noopener">Direct MP4 ↗</a>
+      </div>
+      <video controls playsinline preload="none" poster="./video-poster.svg" src="https://github.com/tuananh810-fake/minion-guard/releases/download/v2.1.0/minionguard_v21_demo.mp4"></video>
     </div>
 
     <div class="grid">
@@ -110,12 +155,19 @@
         <p>Maintainer <code>@wireindevice</code> confirmed eager <code>_ensure_runtime()</code> on dev <code>9240d6d7</code>; full single-owner deferred lifecycle contract posted directly on GitHub.</p>
       </div>
       <div class="card">
-        <span class="pill pill-pass" style="margin-bottom:8px;">10/10 OPENMINION 0.1.26 BLOCKS</span>
-        <h2>Full SDK Coverage &amp; 25/25 CI Tests</h2>
-        <p>Covers <code>Agent</code>, <code>forced_tools</code>, <code>output_type</code>, <code>@tool</code> scopes, <code>approval_callback</code>, <code>subagent</code>, <code>Handoff</code>, <code>MemoryBundle</code>, <code>run_stream</code>, sessions/resume, and <code>APIRuntime</code> diagnostics.</p>
+        <span class="pill pill-pass" style="margin-bottom:8px;">UPSTREAM ISSUE #1178 • REVIEWED</span>
+        <h2>Verified <code>ApprovalCallback</code> Contract</h2>
+        <p>Synced to exact maintainer-confirmed <code>(tool_name, tool_args, approval_id) -&gt; bool | Awaitable[bool]</code> signature across CLI, repros, and docs.</p>
       </div>
     </div>
+
+    <footer>
+      <span>MinionGuard v2.1.0 • Cortensor Hackathon #5 (OpenMinion 0.1.26)</span>
+      <a href="https://github.com/tuananh810-fake/minion-guard" target="_blank" rel="noopener">Source on GitHub ↗</a>
+    </footer>
   </main>
-  <script src="./sandbox.js?v=2.1.0"></script>
+
+  <script src="./sandbox.js?v=2.1.2"></script>
+  <script src="./poi-sim.js?v=2.1.2"></script>
 </body>
 </html>

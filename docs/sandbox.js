@@ -1,8 +1,10 @@
-/* MinionGuard v2.1 Browser Sandbox — Mirrors minionguard/scanners.py & cortensor_tools.py */
+/* MinionGuard v2.1 Browser Auditor & OpenMinion MemoryBundle Delta Simulator */
 const APP_VERSION = '2.1.0';
 const INLINE_IGNORE_RE = /minionguard\s*:\s*ignore/i;
 let lastReport = null;
-let currentFileName = 'sandbox-snippet.py';
+let savedMemoryBundle = null;
+let currentPresetKey = 'vuln';
+let currentFileName = 'sample_vulnerable_repo/config.py';
 
 const PRESETS = {
   vuln: {
@@ -58,30 +60,20 @@ const RISK_RULES = [
   ['TLS verification disabled (verify=False)', /verify\s*=\s*False/g, 'Enable TLS certificate verification.']
 ];
 
-const POI_PRESETS = {
-  byzantine: [
-    { id: 'cortensor-miner-1', verdict: 'BLOCK', text: 'critical leaked api key found in config.py release blocked' },
-    { id: 'cortensor-miner-2', verdict: 'BLOCK', text: 'critical leaked api key detected in config.py block release' },
-    { id: 'cortensor-miner-3-byzantine', verdict: 'PASS', text: 'everything looks completely clean safe to publish ship now' }
-  ],
-  unanimous: [
-    { id: 'cortensor-miner-1', verdict: 'PASS', text: 'zero leaked secrets clean hygiene pinned dependencies release pass' },
-    { id: 'cortensor-miner-2', verdict: 'PASS', text: 'zero leaked secrets clean hygiene pinned dependencies pass release' },
-    { id: 'cortensor-miner-3', verdict: 'PASS', text: 'clean hygiene zero leaked secrets pinned dependencies pass' }
-  ],
-  split: [
-    { id: 'cortensor-miner-1', verdict: 'BLOCK', text: 'critical leaked key in config block release' },
-    { id: 'cortensor-miner-2', verdict: 'WARN', text: 'unpinned requirements warning only' },
-    { id: 'cortensor-miner-3', verdict: 'PASS', text: 'all checks clean ship immediately' }
-  ]
-};
-
 function esc(s) {
   return String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 }
 
+function flashToast(msg) {
+  const el = document.getElementById('copyToast');
+  if (!el) return;
+  el.textContent = msg;
+  setTimeout(() => { if (el.textContent === msg) el.textContent = ''; }, 3200);
+}
+
 function loadPreset(name, btn) {
-  const p = PRESETS[name];
+  const p = PRESETS[name] || PRESETS.vuln;
+  currentPresetKey = PRESETS[name] ? name : 'vuln';
   currentFileName = p.file;
   document.getElementById('codeInput').value = p.code;
   document.getElementById('chkReadme').checked = p.readme;
@@ -96,21 +88,48 @@ function loadPreset(name, btn) {
 function loadLocalFile(ev) {
   const file = ev.target?.files?.[0];
   if (!file) return;
+  currentPresetKey = 'custom';
   currentFileName = file.name || 'uploaded-file.txt';
   const reader = new FileReader();
   reader.onload = () => {
     document.getElementById('codeInput').value = String(reader.result || '').slice(0, 120000);
     document.querySelectorAll('#presetBar .chip').forEach((c) => c.classList.remove('active'));
     runBrowserAudit();
+    flashToast(`Loaded ${currentFileName} locally (0 bytes uploaded).`);
   };
   reader.readAsText(file);
 }
 
-function flashToast(msg) {
-  const el = document.getElementById('copyToast');
-  if (!el) return;
-  el.textContent = msg;
-  setTimeout(() => { if (el.textContent === msg) el.textContent = ''; }, 3000);
+function buildMemoryBundle(report) {
+  return {
+    version: 'memory_bundle.v1',
+    items: report.findings.map((f) => ({
+      key: `${f.severity}:${f.category}:${f.file || ''}:${Number(f.line || 0)}`,
+      severity: f.severity, category: f.category, file: f.file || '', line: Number(f.line || 0), message: f.message
+    })),
+    metadata: {
+      tool: 'MinionGuard', tool_version: APP_VERSION, target_path: report.target_path,
+      verdict: report.verdict, risk_score: report.risk_score, captured_at: new Date().toISOString()
+    }
+  };
+}
+
+function saveMemoryBaseline() {
+  if (!lastReport) return;
+  savedMemoryBundle = buildMemoryBundle(lastReport);
+  runBrowserAudit();
+  flashToast(`Saved MemoryBundle baseline (${savedMemoryBundle.items.length} findings, ${lastReport.verdict}). Switch presets to test delta!`);
+}
+
+function downloadMemoryBundle() {
+  if (!lastReport) return;
+  const bundle = savedMemoryBundle || buildMemoryBundle(lastReport);
+  const blob = new Blob([JSON.stringify(bundle, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = 'audit_memory_bundle.json'; a.click();
+  URL.revokeObjectURL(url);
+  flashToast('Downloaded OpenMinion memory_bundle.v1 JSON.');
 }
 
 async function copyPrComment() {
@@ -124,20 +143,15 @@ async function copyPrComment() {
       ? lastReport.findings.map((f) => `- **[${f.severity.toUpperCase()} · ${f.category}]** ${f.message} — *${f.recommendation}*`)
       : ['- No security or release hygiene issues detected.'])
   ].join('\n');
-  try {
-    await navigator.clipboard.writeText(lines);
-    flashToast('Copied GitHub PR comment!');
-  } catch {
-    flashToast('Clipboard blocked — copy from JSON below.');
-  }
+  try { await navigator.clipboard.writeText(lines); flashToast('Copied GitHub PR comment!'); }
+  catch { flashToast('Clipboard blocked — expand Raw JSON below.'); }
 }
 
 function downloadSarif() {
   if (!lastReport) return;
   const levelMap = { critical: 'error', warning: 'warning', info: 'note' };
   const sarif = {
-    $schema: 'https://json.schemastore.org/sarif-2.1.0.json',
-    version: '2.1.0',
+    $schema: 'https://json.schemastore.org/sarif-2.1.0.json', version: '2.1.0',
     runs: [{
       tool: { driver: { name: 'MinionGuard', version: APP_VERSION, informationUri: 'https://github.com/tuananh810-fake/minion-guard' } },
       results: lastReport.findings.map((f, idx) => ({
@@ -151,11 +165,32 @@ function downloadSarif() {
   const blob = new Blob([JSON.stringify(sarif, null, 2)], { type: 'application/sarif+json' });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
-  a.href = url;
-  a.download = 'minionguard.sarif';
-  a.click();
+  a.href = url; a.download = 'minionguard.sarif'; a.click();
   URL.revokeObjectURL(url);
-  flashToast('Downloaded minionguard.sarif (SARIF 2.1.0)');
+  flashToast('Downloaded minionguard.sarif (SARIF 2.1.0).');
+}
+
+async function copyShareLink() {
+  const qs = new URLSearchParams();
+  if (currentPresetKey && currentPresetKey !== 'custom') qs.set('preset', currentPresetKey);
+  if (window.currentPoiPresetKey) qs.set('poi', window.currentPoiPresetKey);
+  const url = `${window.location.origin}${window.location.pathname}?${qs.toString()}`;
+  try { await navigator.clipboard.writeText(url); flashToast('Copied shareable sandbox URL!'); }
+  catch { flashToast(url); }
+}
+
+function renderDeltaHtml(report) {
+  if (!savedMemoryBundle) return '';
+  const curKeys = new Set(report.findings.map((f) => `${f.severity}:${f.category}:${f.file || ''}:${Number(f.line || 0)}`));
+  const prevKeys = new Set(savedMemoryBundle.items.map((it) => it.key));
+  const added = [...curKeys].filter((k) => !prevKeys.has(k));
+  const resolved = [...prevKeys].filter((k) => !curKeys.has(k));
+  const unchanged = [...curKeys].filter((k) => prevKeys.has(k)).length;
+  const trend = added.length > resolved.length ? 'REGRESSED' : resolved.length > added.length ? 'IMPROVED' : 'UNCHANGED';
+  return `<div class="delta-banner ${trend === 'REGRESSED' ? 'regressed' : ''}">
+    <span><strong>MemoryBundle Delta (memory_bundle.v1):</strong> trend=<code>${trend}</code> · new=<code>${added.length}</code> · resolved=<code>${resolved.length}</code> · unchanged=<code>${unchanged}</code> (vs ${esc(savedMemoryBundle.metadata.verdict)} baseline)</span>
+    <button type="button" class="btn" style="padding:3px 9px;font-size:12px;" onclick="downloadMemoryBundle()">Download JSON</button>
+  </div>`;
 }
 
 function runBrowserAudit() {
@@ -191,13 +226,8 @@ function runBrowserAudit() {
   const pillClass = verdict === 'BLOCK' ? 'pill-block' : verdict === 'WARN' ? 'pill-warn' : 'pill-pass';
 
   lastReport = {
-    version: APP_VERSION,
-    target_path: `./${currentFileName}`,
-    verdict,
-    risk_score: riskScore,
-    suppressed_count: suppressedCount,
-    scanned_scope: 'sandbox',
-    ci_exit_code_on_block: verdict === 'BLOCK' ? 1 : 0,
+    version: APP_VERSION, target_path: `./${currentFileName}`, verdict, risk_score: riskScore,
+    suppressed_count: suppressedCount, scanned_scope: 'sandbox', ci_exit_code_on_block: verdict === 'BLOCK' ? 1 : 0,
     summary: crits > 0 ? `Release BLOCKED: ${crits} critical issue(s) and ${warns} warning(s).`
       : warns > 0 ? `Release WARN: 0 critical issues, ${warns} warning(s).`
         : `Release PASS: 0 secrets, 0 Cortensor hazards, 0 SAST risks${suppressedCount ? ` (${suppressedCount} inline ignore honored)` : ''}.`,
@@ -212,83 +242,18 @@ function runBrowserAudit() {
       ${suppressedCount ? `<span class="mono" style="font-size:12px;color:var(--green);">Suppressed: ${suppressedCount}</span>` : ''}
     </div>
     <p>${esc(lastReport.summary)}</p>
+    ${renderDeltaHtml(lastReport)}
     ${findings.map((f) => `<div class="finding"><strong style="color:${f.severity === 'critical' ? 'var(--red)' : 'var(--amber)'}">[${esc(f.severity.toUpperCase())} · ${esc(f.category)}]</strong> ${esc(f.message)} — <span style="color:var(--muted);">${esc(f.recommendation)}</span></div>`).join('')}
-    <pre class="mono">${esc(JSON.stringify(lastReport, null, 2))}</pre>`;
+    <details class="json-drawer">
+      <summary>Inspect Raw AuditReport JSON (Pydantic schema · ${findings.length} finding${findings.length === 1 ? '' : 's'})</summary>
+      <pre class="mono">${esc(JSON.stringify(lastReport, null, 2))}</pre>
+    </details>`;
 }
 
-function tokenize(str) {
-  const counts = {};
-  for (const tok of (String(str || '').toLowerCase().match(/[a-z0-9_]+/g) || [])) counts[tok] = (counts[tok] || 0) + 1;
-  return counts;
-}
-function cosineSim(a, b) {
-  let dot = 0, na = 0, nb = 0;
-  for (const k in a) { na += a[k] * a[k]; if (b[k]) dot += a[k] * b[k]; }
-  for (const k in b) nb += b[k] * b[k];
-  return (na && nb) ? dot / (Math.sqrt(na) * Math.sqrt(nb)) : 0;
-}
-function jsDiv(a, b) {
-  const ta = Object.values(a).reduce((s, v) => s + v, 0);
-  const tb = Object.values(b).reduce((s, v) => s + v, 0);
-  if (!ta || !tb) return 1;
-  const vocab = new Set([...Object.keys(a), ...Object.keys(b)]);
-  let div = 0;
-  for (const tok of vocab) {
-    const p = (a[tok] || 0) / ta, q = (b[tok] || 0) / tb, m = 0.5 * (p + q);
-    if (p > 0) div += 0.5 * p * Math.log2(p / m);
-    if (q > 0) div += 0.5 * q * Math.log2(q / m);
-  }
-  return Math.min(1, Math.max(0, div));
-}
-async function sha256Hex(str) {
-  const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(str));
-  return Array.from(new Uint8Array(buf)).map((b) => b.toString(16).padStart(2, '0')).join('');
-}
-
-function loadPoiPreset(key, btn) {
-  const rows = POI_PRESETS[key];
-  rows.forEach((r, i) => {
-    document.getElementById(`m${i + 1}Verdict`).value = r.verdict;
-    document.getElementById(`m${i + 1}Text`).value = r.text;
-    document.getElementById(`m${i + 1}Label`).textContent = r.id;
-  });
-  document.querySelectorAll('#poiPresetBar .chip').forEach((c) => c.classList.remove('active'));
-  if (btn) btn.classList.add('active');
-  runPoiSimulation();
-}
-
-async function runPoiSimulation() {
-  const miners = [1, 2, 3].map((i) => ({
-    miner_id: document.getElementById(`m${i}Label`).textContent,
-    verdict: document.getElementById(`m${i}Verdict`).value,
-    text: document.getElementById(`m${i}Text`).value
-  }));
-  const vecs = miners.map((m) => tokenize(`${m.verdict} ${m.text}`));
-  const agree = [0, 0, 0], cosArr = [], jsArr = [];
-  for (let i = 0; i < 3; i++) {
-    for (let j = i + 1; j < 3; j++) {
-      const c = cosineSim(vecs[i], vecs[j]), d = jsDiv(vecs[i], vecs[j]);
-      cosArr.push(c); jsArr.push(d);
-      if (miners[i].verdict === miners[j].verdict && c >= 0.55 && d <= 0.45) { agree[i]++; agree[j]++; }
-    }
-  }
-  const inliers = [0, 1, 2].filter((i) => agree[i] >= 1);
-  const outliers = [0, 1, 2].filter((i) => !inliers.includes(i)).map((i) => miners[i].miner_id);
-  const quorum = inliers.length >= 2;
-  const consensusVerdict = quorum ? miners[inliers[0]].verdict : 'SPLIT_FAIL';
-  const meanCos = (cosArr.reduce((s, v) => s + v, 0) / cosArr.length).toFixed(4);
-  const meanJs = (jsArr.reduce((s, v) => s + v, 0) / jsArr.length).toFixed(4);
-  const hash = await sha256Hex(JSON.stringify({ miners, quorum, consensusVerdict, outliers }));
-  const pill = quorum ? 'pill-pass' : 'pill-block';
-  document.getElementById('poiOutput').innerHTML = `
-    <div class="metrics">
-      <div class="metric"><div class="metric-k">Quorum Status</div><div class="metric-v"><span class="pill ${pill}">${quorum ? `${inliers.length}/3 QUORUM` : 'SPLIT_FAIL'}</span></div></div>
-      <div class="metric"><div class="metric-k">Consensus Verdict</div><div class="metric-v mono">${esc(consensusVerdict)}</div></div>
-      <div class="metric"><div class="metric-k">Mean Cosine / JSD</div><div class="metric-v mono">${meanCos} / ${meanJs}</div></div>
-      <div class="metric"><div class="metric-k">Byzantine Outliers</div><div class="metric-v mono" style="font-size:13px;color:${outliers.length ? 'var(--red)' : 'var(--green)'}">${outliers.length ? esc(outliers.join(', ')) : 'None'}</div></div>
-    </div>
-    <div class="mono" style="font-size:12px;color:var(--muted);word-break:break-all;">SHA-256 Attestation: ${hash}</div>`;
-}
-
-loadPreset('vuln', document.querySelector('#presetBar .chip'));
-loadPoiPreset('byzantine', document.querySelector('#poiPresetBar .chip'));
+(function bootSandbox() {
+  const qs = new URLSearchParams(window.location.search);
+  const reqPreset = qs.get('preset');
+  const startKey = PRESETS[reqPreset] ? reqPreset : 'vuln';
+  const btn = document.querySelector(`#presetBar .chip[data-preset="${startKey}"]`) || document.querySelector('#presetBar .chip');
+  loadPreset(startKey, btn);
+})();
