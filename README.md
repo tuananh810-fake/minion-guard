@@ -18,7 +18,10 @@ Built for **Cortensor Hackathon #5** using the local-first **OpenMinion 0.1 Pyth
 - **Interactive Browser Sandbox + 1080p Video:** https://tuananh810-fake.github.io/minion-guard/
 - **Direct MP4 Video (GitHub Release v1.0.0):** https://github.com/tuananh810-fake/minion-guard/releases/download/v1.0.0/minionguard_demo.mp4
 - **Automated Test Suite (`18/18 PASS`):** `python -m unittest test_tools.py -v`
-- **Standalone SDK Bug Repros (`repro/`) & Upstream Issue Draft:** [`docs/UPSTREAM_FEEDBACK.md`](./docs/UPSTREAM_FEEDBACK.md)
+- **Standalone SDK Bug Repros (`repro/`, 4 scripts) & Filed Upstream Issues:**
+  - [`openminion/openminion#1177`](https://github.com/openminion/openminion/issues/1177) — `subagent()` eagerly calls `parent._ensure_runtime()` at build time, breaking offline CI tests
+  - [`openminion/openminion#1178`](https://github.com/openminion/openminion/issues/1178) — policy confirmation string raises `AgentOutputValidationError` with `output_type`; `ApprovalCallback` not exported
+  - Full engineering write-up: [`docs/UPSTREAM_FEEDBACK.md`](./docs/UPSTREAM_FEEDBACK.md)
 
 ---
 
@@ -91,4 +94,4 @@ python minion_guard.py . --smart-gate --with-critic --session-id release-audit-1
 | 5 Forced `@tool` Scanners + SARIF 2.1.0 + Smart Cost Guard + CI Gate | **100% Live & Tested** | Verified via `18/18` unit tests and GitHub Actions CI. |
 | OpenMinion `Agent` + `subagent` Critic + `session_id`/`resume` + `--doctor` | **100% Live SDK Wiring** | Tested against installed `openminion==0.1.26`. Live LLM execution requires user's API key (`GEMINI_API_KEY` or configured OpenMinion provider). |
 | 3-Miner BFT PoI Consensus Engine (`--poi-demo` / `verify_poi_quorum`) | **Deterministic Math Engine Live** | Computes real Cosine Similarity + Jensen-Shannon Divergence + SHA-256 attestation over miner JSON payloads; does not hardcode live Cortensor Portal API keys. |
-| `repro/` SDK Bug Suite (3 scripts) | **100% Runnable Locally** | Executes directly against installed `openminion==0.1.26` with zero paid API calls. |
+| `repro/` SDK Bug Suite (4 scripts) & Upstream Issues (`#1177`, `#1178`) | **100% Live & Verified** | Executes directly against installed `openminion==0.1.26` with zero paid API calls; issues filed directly on `openminion/openminion`. |

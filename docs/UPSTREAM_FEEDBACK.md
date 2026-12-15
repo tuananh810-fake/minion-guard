@@ -1,6 +1,8 @@
-# Upstream OpenMinion 0.1.26 Issue & PR Specification (`OpenMinion/openminion`)
+# Upstream OpenMinion 0.1.26 Filed Issues & PR Specification (`openminion/openminion`)
 
-The following 3 concrete engineering findings were discovered and reproduced while building **MinionGuard v2.0** on `openminion==0.1.26` (Python 3.14.6 + Windows 11 & Linux CI). Minimal standalone reproductions live in `repro/`.
+The following 4 concrete engineering findings were discovered and reproduced while building **MinionGuard v2.0** on `openminion==0.1.26` (Python 3.14.6 + Windows 11 & Linux CI). Minimal standalone reproductions live in `repro/`, and the top SDK defects have been filed directly upstream:
+- **Filed Issue #1177:** https://github.com/openminion/openminion/issues/1177 (`subagent()` eager `_ensure_runtime()` breaks offline CI)
+- **Filed Issue #1178:** https://github.com/openminion/openminion/issues/1178 (`output_type` / policy confirmation collision + missing `ApprovalCallback` export)
 
 ---
 
