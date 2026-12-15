@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>MinionGuard v1.3 — OpenMinion 0.1.26 Pre-Release Security Agent</title>
+  <title>MinionGuard v2.0 — OpenMinion 0.1.26 Pre-Release Security &amp; BFT PoI Agent</title>
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%2337352f'/><text x='50%25' y='54%25' dominant-baseline='middle' text-anchor='middle' fill='white' font-family='sans-serif' font-weight='700' font-size='18'>M</text></svg>" />
   <style>
     :root {
@@ -48,23 +48,25 @@
 </head>
 <body>
   <main class="wrap">
-    <div class="kicker">Cortensor Hackathon #5 • OpenMinion 0.1.26 Python SDK • v1.3</div>
-    <h1>MinionGuard — Pre-Release Security &amp; Repo Readiness Agent</h1>
+    <div class="kicker">Cortensor Hackathon #5 • OpenMinion 0.1.26 Python SDK • v2.0 (8/10 Blocks · 18/18 Tests)</div>
+    <h1>MinionGuard v2.0 — Pre-Release Security, Cortensor Config &amp; PoI Quorum Agent</h1>
     <p class="lead">
-      Local-first DevSecOps auditor wired with real OpenMinion <code>@tool</code> decorators, <code>forced_tools</code>, Pydantic <code>output_type=AuditReport</code>, human-in-the-loop <code>approval_callback</code>, Git diff-only scanning (<code>--diff</code>), inline <code># minionguard: ignore</code>, Smart Cost Guard (<code>--smart-gate</code>), and SARIF 2.1.0 export (<code>--sarif</code>).
+      Modular local-first DevSecOps auditor built on OpenMinion <code>0.1.26</code>: 5 forced <code>READ_ONLY</code> <code>@tool</code> scanners (including <code>scan_cortensor_config</code>), 3-Miner BFT PoI Quorum (Cosine + JSD + SHA-256), read-only <code>remediation-critic</code> <code>subagent</code>, <code>--session-id</code>/<code>--resume</code>, <code>--doctor</code> diagnostics, Smart Cost Guard, and SARIF 2.1.0 export.
     </p>
 
     <div class="links">
       <a class="btn btn-primary" href="https://github.com/tuananh810-fake/minion-guard" target="_blank" rel="noopener">GitHub Repository ↗</a>
       <a class="btn" href="https://github.com/tuananh810-fake/minion-guard/releases/download/v1.0.0/minionguard_demo.mp4" target="_blank" rel="noopener">Direct MP4 Video (1080p) ↗</a>
       <a class="btn" href="https://dorahacks.io/build/54300" target="_blank" rel="noopener">DoraHacks BUIDL #54300 ↗</a>
+      <a class="btn" href="https://github.com/openminion/openminion/issues/1177" target="_blank" rel="noopener">Upstream Issue #1177 ↗</a>
+      <a class="btn" href="https://github.com/openminion/openminion/issues/1178" target="_blank" rel="noopener">Upstream Issue #1178 ↗</a>
     </div>
 
     <!-- INTERACTIVE BROWSER AUDITOR -->
     <section class="panel">
       <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;margin-bottom:10px;">
         <h2 style="margin:0;">Try MinionGuard Live (Interactive AuditReport &amp; SARIF Sandbox)</h2>
-        <span class="pill pill-pass mono">Mirrors minion_guard.py v1.3 · $0.0000 Local Gate</span>
+        <span class="pill pill-pass mono">Mirrors minionguard v2.0 · $0.0000 Local Gate</span>
       </div>
       <p style="margin-bottom:12px;">Select a preset, upload any local file (100% browser-only, never leaves your device), or paste code below. Supports inline <code># minionguard: ignore</code>, exports GitHub PR Markdown comments, and generates SARIF 2.1.0.</p>
 
@@ -200,7 +202,7 @@
     async function copyPrComment() {
       if (!lastReport) return;
       const lines = [
-        `### MinionGuard v1.3 Security Gate — **${lastReport.verdict}** (Risk \`${lastReport.risk_score}/100\`)`,
+        `### MinionGuard v2.0 Security Gate — **${lastReport.verdict}** (Risk \`${lastReport.risk_score}/100\`)`,
         `- **Summary:** ${lastReport.summary}`,
         `- **Inline Suppressions:** \`${lastReport.suppressed_count}\` · **Smart-Gate LLM Cost:** \`$0.0000\``,
         '',
