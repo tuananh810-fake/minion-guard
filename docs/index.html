@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>MinionGuard v2.1 — OpenMinion 0.1.26 Pre-Release Security &amp; BFT PoI Agent</title>
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%2337352f'/><text x='50%25' y='54%25' dominant-baseline='middle' text-anchor='middle' fill='white' font-family='sans-serif' font-weight='700' font-size='18'>M</text></svg>" />
-  <link rel="stylesheet" href="./styles.css?v=2.1.2" />
+  <link rel="stylesheet" href="./styles.css?v=2.1.3" />
 </head>
 <body>
   <nav class="topbar" aria-label="Primary navigation">
@@ -145,7 +145,10 @@
         <h2 style="margin:0;font-size:15.5px;">4. 1080p Walkthrough Video (CLI <code>--doctor</code>, BFT PoI &amp; Upstream Issues)</h2>
         <a class="btn" style="padding:4px 10px;font-size:12px;" href="https://github.com/tuananh810-fake/minion-guard/releases/download/v2.1.0/minionguard_v21_demo.mp4" target="_blank" rel="noopener">Direct MP4 ↗</a>
       </div>
-      <video controls playsinline preload="none" poster="./video-poster.svg" src="https://github.com/tuananh810-fake/minion-guard/releases/download/v2.1.0/minionguard_v21_demo.mp4"></video>
+      <video id="demoVideo" controls playsinline preload="metadata" poster="./video-poster.svg">
+        <source src="./minionguard_v21_demo.mp4" type="video/mp4" />
+        <source src="https://github.com/tuananh810-fake/minion-guard/releases/download/v2.1.0/minionguard_v21_demo.mp4" type="video/mp4" />
+      </video>
     </div>
 
     <div class="grid">
@@ -167,7 +170,7 @@
     </footer>
   </main>
 
-  <script src="./sandbox.js?v=2.1.2"></script>
-  <script src="./poi-sim.js?v=2.1.2"></script>
+  <script src="./sandbox.js?v=2.1.3"></script>
+  <script src="./poi-sim.js?v=2.1.3"></script>
 </body>
 </html>

@@ -7,6 +7,7 @@ __pycache__/
 RELEASE_AUDIT.md
 
 *.mp4
+!docs/minionguard_v21_demo.mp4
 demo_run_capture.txt
 audit_report.html
 *.sarif

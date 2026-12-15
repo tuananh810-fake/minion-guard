@@ -98,6 +98,7 @@ function loadLocalFile(ev) {
     flashToast(`Loaded ${currentFileName} locally (0 bytes uploaded).`);
   };
   reader.readAsText(file);
+  ev.target.value = '';
 }
 
 function buildMemoryBundle(report) {

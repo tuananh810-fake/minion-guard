@@ -177,6 +177,10 @@ class MinionGuardV21Tests(unittest.TestCase):
             txt = (root / rel).read_text(encoding="utf-8")
             self.assertIn(major_minor, txt, f"{rel} missing version {major_minor}")
 
+        video_asset = root / "docs" / "minionguard_v21_demo.mp4"
+        self.assertTrue(video_asset.is_file() and video_asset.stat().st_size > 100_000)
+        self.assertIn("./minionguard_v21_demo.mp4", (root / "docs" / "index.html").read_text(encoding="utf-8"))
+
 
 if __name__ == "__main__":
     unittest.main()
