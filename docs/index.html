@@ -28,7 +28,7 @@
 
   <main class="wrap">
     <header style="margin-bottom: 22px;">
-      <div class="kicker">Cortensor Hackathon #5 • OpenMinion 0.1.26 Python SDK • Confirmed Upstream Issue #1177</div>
+      <div class="kicker">Cortensor Hackathon #5 • OpenMinion 0.1.26 Python SDK • Confirmed Upstream #1177 &amp; #1178</div>
       <h1>Pre-Release Security, Cortensor Config &amp; PoI Quorum Agent</h1>
       <p class="lead">
         Local-first DevSecOps auditor exercising all <strong>10/10 OpenMinion 0.1.26 building blocks</strong>: 5 forced <code>READ_ONLY</code> scanners, 3-Miner BFT PoI Quorum, bounded <code>subagent</code> + peer <code>Handoff</code>, <code>MemoryBundle</code> delta tracking, <code>Agent.run_stream</code>, Smart Cost Guard, and SARIF 2.1.0.
@@ -155,12 +155,12 @@
       <div class="card">
         <span class="pill pill-block" style="margin-bottom:8px;">UPSTREAM ISSUE #1177 • CONFIRMED</span>
         <h2>Deferred <code>subagent()</code> Runtime Proposal</h2>
-        <p>Maintainer <code>@wireindevice</code> confirmed eager <code>_ensure_runtime()</code> on dev <code>9240d6d7</code>; full single-owner deferred lifecycle contract posted directly on GitHub.</p>
+        <p>Maintainer <code>@wireindevice</code> confirmed eager <code>_ensure_runtime()</code> on dev <code>9240d6d7</code> (<a href="https://github.com/openminion/openminion/issues/1177#issuecomment-7742084280" target="_blank" rel="noopener">review ↗</a>); revised bounded proposal preserves owned/injected reuse &amp; delayed <code>#1151</code> deadlines.</p>
       </div>
       <div class="card">
-        <span class="pill pill-pass" style="margin-bottom:8px;">UPSTREAM ISSUE #1178 • REVIEWED</span>
+        <span class="pill pill-pass" style="margin-bottom:8px;">UPSTREAM ISSUE #1178 • CONFIRMED</span>
         <h2>Verified <code>ApprovalCallback</code> Contract</h2>
-        <p>Synced to exact maintainer-confirmed <code>(tool_name, tool_args, approval_id) -&gt; bool | Awaitable[bool]</code> signature across CLI, repros, and docs.</p>
+        <p>Maintainer <code>@wireindevice</code> confirmed <code>(tool_name, tool_args, approval_id) -&gt; bool | Awaitable[bool]</code> on dev <code>9240d6d7</code> and concrete typed-callback export scope (<a href="https://github.com/openminion/openminion/issues/1178#issuecomment-7742085326" target="_blank" rel="noopener">review ↗</a>).</p>
       </div>
     </div>
 

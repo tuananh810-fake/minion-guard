@@ -2,23 +2,24 @@
 
 Four concrete SDK findings were discovered and reproduced while building **MinionGuard v2.1** on `openminion==0.1.26` (Python 3.14.6 on Windows 11 + Python 3.12 on Ubuntu CI). Minimal standalone repro scripts live in `repro/`, and the top defects were filed upstream with active maintainer review:
 
-- **Filed Issue #1177 (CONFIRMED by maintainer `@wireindevice` on `9240d6d7`):** https://github.com/openminion/openminion/issues/1177
-  - *Follow-up lifecycle design proposal posted:* https://github.com/openminion/openminion/issues/1177#issuecomment-7738599352
-- **Filed Issue #1178 (Reviewed by `@wireindevice`, kept open for public `ApprovalCallback` typing export; policy-outcome collision cross-linked to `#883`):** https://github.com/openminion/openminion/issues/1178
-  - *Follow-up contract correction (`approval_id` + `bool | Awaitable[bool]`) posted:* https://github.com/openminion/openminion/issues/1178#issuecomment-7738600511
+- **Filed Issue #1177 (CONFIRMED by maintainer `@wireindevice` on dev `9240d6d7`):** https://github.com/openminion/openminion/issues/1177
+  - *Maintainer confirmation & lifecycle review:* https://github.com/openminion/openminion/issues/1177#issuecomment-7734732164 and https://github.com/openminion/openminion/issues/1177#issuecomment-7742084280
+  - *Revised bounded proposal (preserving owned/injected reuse, `_runtime_lock`, delayed `#1151` deadlines):* https://github.com/openminion/openminion/issues/1177#issuecomment-7743751885
+- **Filed Issue #1178 (CONFIRMED contract & concrete typed-callback proposal by `@wireindevice` on dev `9240d6d7`; outcome collision linked to `#883`):** https://github.com/openminion/openminion/issues/1178
+  - *Maintainer confirmation (`approval_id` + `bool | Awaitable[bool]` & concrete export request):* https://github.com/openminion/openminion/issues/1178#issuecomment-7742085326
 
 ---
 
 ## Finding 1 — `subagent()` Eagerly Bootstraps `APIRuntime` at Construction Time (`#1177` — Confirmed)
 - **Repro:** `python repro/repro_04_subagent_eager_runtime.py`
 - **Observed (`openminion/api/handoff.py:295`):** Unlike `Agent(...)` (and `Handoff(...)`), which defer `_ensure_runtime()` until `.run()` / `.run_stream()`, `subagent(parent, ...)` immediately invokes `parent._ensure_runtime()` during construction, raising `ConfigManagerError` / `ProviderError` in offline CI tests.
-- **Maintainer Status:** Confirmed on dev commit `9240d6d7` by `@wireindevice`.
-- **Proposed Lifecycle Contract (posted in `#1177`):** Keep all synchronous validation eager (`has_delegated_ancestor`, `memory_posture`, `_bounded_timeout_seconds` / `#1151` `deadline_iso`, `SubagentRunContext`), store `_parent_runtime_owner = parent` with `_owns_runtime = False`, resolve `parent._ensure_runtime()` lazily on first execution, and guard delayed child runs with `parent._closed` so `parent.close()` deterministically prevents orphan runtimes.
+- **Maintainer Status:** Confirmed on dev commit `9240d6d7` by `@wireindevice` (`#7734732164`, `#7742084280`); brain/core remains on hold while design review tracks bounded lifecycle constraints.
+- **Revised Bounded Lifecycle Proposal (`#7743751885`):** Keep all synchronous validation eager (`has_delegated_ancestor`, `memory_posture`, `_bounded_timeout_seconds` / `#1151` `deadline_iso`, `SubagentRunContext`), preserve existing owned/injected `Agent.close()` reuse semantics (no permanent `_closed` flag), delegate `child._ensure_runtime()` via `_parent_runtime_owner` guarded by a per-Agent `_runtime_lock` for concurrent sibling first-use and clean failure propagation, and re-evaluate `#1151` `deadline_iso` at `_run_once()` entry across both `run()` and `run_stream()`.
 
-## Finding 2 — Export Public `ApprovalCallback` Alias & Document `(tool_name, tool_args, approval_id)` (`#1178`)
+## Finding 2 — Export Public `ApprovalCallback` Alias & Document `(tool_name, tool_args, approval_id)` (`#1178` — Confirmed)
 - **Repro:** `python repro/repro_02_approval_callback_arity.py`
 - **Observed:** `openminion.api.agent._ApprovalCallback` is `Callable[[str, dict[str, Any], str], bool | Awaitable[bool]]` (3rd arg is `approval_id`), but is not re-exported in `openminion._LAZY_EXPORTS`. Downstream typed callers of `Agent.run` / `Agent.run_stream` must either import a private symbol or hand-write the alias.
-- **Proposed Fix:** Re-export the exact existing `ApprovalCallback` alias (preserving `bool | Awaitable[bool]`) from top-level `openminion` and document `(tool_name, tool_args, approval_id)` in `Agent.run` / `Agent.run_stream` docstrings.
+- **Maintainer Status (`#7742085326`):** `@wireindevice` confirmed on dev `9240d6d7` that `approval_id` + `bool | Awaitable[bool]` matches `_ApprovalCallback`, validated reusing `#883` + explicit read-only confirmation, and noted that our downstream typed-callback consumer makes the separate export/docs request concrete for `run`/`run_stream` (sync & async) as a bounded API proposal while core hold is active.
 
 ## Finding 3 — Policy Confirmation String Collides with `output_type` Validation (Tracked Upstream in `#883`)
 - **Repro:** `python repro/repro_01_policy_output_collision.py`

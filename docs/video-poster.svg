@@ -14,8 +14,8 @@
   <text x="434" y="262" fill="#37352f" font-family="-apple-system,Segoe UI,Inter,sans-serif" font-size="54" font-weight="700" letter-spacing="-1">MinionGuard</text>
   <rect x="786" y="226" width="96" height="38" rx="19" fill="#edf6f4" stroke="#b7ded8" stroke-width="1.5" />
   <text x="834" y="251" text-anchor="middle" fill="#0f7b6c" font-family="Consolas,monospace" font-size="20" font-weight="700">v2.1.0</text>
-  <text x="640" y="328" text-anchor="middle" fill="#5c5b56" font-family="-apple-system,Segoe UI,Inter,sans-serif" font-size="24">10/10 Building Blocks  •  25/25 CI Tests  •  3-Miner BFT PoI  •  Confirmed #1177</text>
+  <text x="640" y="328" text-anchor="middle" fill="#5c5b56" font-family="-apple-system,Segoe UI,Inter,sans-serif" font-size="23">10/10 Building Blocks  •  25/25 CI Tests  •  3-Miner BFT PoI  •  Confirmed #1177 &amp; #1178</text>
   <circle cx="640" cy="436" r="52" fill="#37352f" />
   <polygon points="626,412 626,460 668,436" fill="#ffffff" />
-  <text x="640" y="534" text-anchor="middle" fill="#0f7b6c" font-family="Consolas,monospace" font-size="19" font-weight="700">Click to play 1080p walkthrough (1m 21s)</text>
+  <text x="640" y="534" text-anchor="middle" fill="#0f7b6c" font-family="Consolas,monospace" font-size="19" font-weight="700">Click to play 1080p walkthrough (1m 24s · Audio + Subtitles)</text>
 </svg>

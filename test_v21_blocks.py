@@ -147,6 +147,7 @@ class MinionGuardV21Tests(unittest.TestCase):
     def test_anti_monolith_and_cross_artifact_version_parity(self):
         root = Path(__file__).resolve().parent
         checked_files = [
+            "AGENTS.md",
             "minion_guard.py",
             "minionguard/__init__.py",
             "minionguard/models.py",
@@ -165,9 +166,11 @@ class MinionGuardV21Tests(unittest.TestCase):
         for rel in checked_files:
             lines = (root / rel).read_text(encoding="utf-8").splitlines()
             self.assertLessEqual(len(lines), 350, f"{rel} has {len(lines)} LOC (limit: 350)")
+        self.assertLessEqual(len((root / "AGENTS.md").read_text(encoding="utf-8").splitlines()), 60)
 
         major_minor = ".".join(VERSION.split(".")[:2])
         for rel in [
+            "AGENTS.md",
             "README.md",
             "docs/index.html",
             "docs/sandbox.js",
@@ -177,8 +180,19 @@ class MinionGuardV21Tests(unittest.TestCase):
             txt = (root / rel).read_text(encoding="utf-8")
             self.assertIn(major_minor, txt, f"{rel} missing version {major_minor}")
 
+        for rel in ["README.md", "DORAHACKS_BUIDL_54300.md", "docs/index.html"]:
+            txt = (root / rel).read_text(encoding="utf-8")
+            self.assertIn("v2.1.0/minionguard_v21_demo.mp4", txt, f"{rel} missing v2.1.0 MP4 URL")
+            self.assertNotIn("v2.0.0/minionguard_v20_demo.mp4", txt, f"{rel} has stale v2.0.0 MP4 URL")
+            for token in ("10/10", "25/25", "@wireindevice", "9240d6d7", "#1177", "#1178", "7742084280", "7742085326"):
+                self.assertIn(token, txt, f"{rel} missing synced token: {token}")
+
         video_asset = root / "docs" / "minionguard_v21_demo.mp4"
         self.assertTrue(video_asset.is_file() and video_asset.stat().st_size > 100_000)
+        self.assertLessEqual(video_asset.stat().st_size, 5 * 1024 * 1024, "MP4 exceeds 5 MB budget")
+        raw_mp4 = video_asset.read_bytes()
+        self.assertIn(b"avc1", raw_mp4, "MP4 must use H.264 avc1 codec")
+        self.assertTrue(0 < raw_mp4.find(b"moov") < raw_mp4.find(b"mdat"), "MP4 must be faststart (moov < mdat)")
         self.assertIn("./minionguard_v21_demo.mp4", (root / "docs" / "index.html").read_text(encoding="utf-8"))
 
 
