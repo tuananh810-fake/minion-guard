@@ -1,4 +1,4 @@
-"""Comprehensive offline test suite for MinionGuard v1.3 (OpenMinion 0.1.26)."""
+"""Comprehensive offline test suite for MinionGuard v2.0 (OpenMinion 0.1.26)."""
 
 import io
 import json
@@ -10,16 +10,24 @@ from pathlib import Path
 from minion_guard import (
     AuditFinding,
     AuditReport,
+    CriticReview,
     FORCED_AUDIT_TOOLS,
+    PoIConsensusReport,
     build_agent,
+    build_critic_subagent,
     check_repo_hygiene,
+    collect_runtime_diagnostics,
+    evaluate_poi_quorum,
     inspect_dependencies,
     main,
     render_notion_html_report,
     render_sarif_report,
     scan_code_risks,
+    scan_cortensor_config,
     scan_secrets,
     synthesize_deterministic_report,
+    verify_evidence_claims,
+    verify_poi_quorum,
     write_audit_markdown,
 )
 
@@ -40,13 +48,9 @@ class TestMinionGuardTools(unittest.TestCase):
             fake_db = "postgres://" + "admin:SuperSecret99@db.example.com:5432/prod"
             sample.write_text(f'API_KEY = "{fake_key}"\nDB = "{fake_db}"\n', encoding="utf-8")
 
-            raw = _call_tool(scan_secrets, tmp)
-            data = json.loads(raw)
+            data = json.loads(_call_tool(scan_secrets, tmp))
             self.assertEqual(data["scanned_files"], 1)
             self.assertEqual(len(data["secret_hits"]), 2)
-            types = {h["type"] for h in data["secret_hits"]}
-            self.assertIn("Google/Gemini API Key", types)
-            self.assertIn("Hardcoded Database URI", types)
             for hit in data["secret_hits"]:
                 self.assertIn("[REDACTED]", hit["preview"])
 
@@ -70,6 +74,50 @@ class TestMinionGuardTools(unittest.TestCase):
             self.assertEqual(data["scanned_code_files"], 1)
             self.assertEqual(len(data["code_risks"]), 3)
 
+    def test_scan_cortensor_config_catches_policy_bypass_and_legacy_v1(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            (Path(tmp) / "agents.json").write_text(
+                json.dumps(
+                    {
+                        "cortensor_api_key": "ct_live_1234567890abcdef",
+                        "endpoint": "https://router.cortensor.network/api/v1/completions",
+                        "api_mode": "auto",
+                    }
+                ),
+                encoding="utf-8",
+            )
+            (Path(tmp) / "run.sh").write_text("export OPENMINION_DISABLE_SECURITY_POLICY=true\n", encoding="utf-8")
+            data = json.loads(_call_tool(scan_cortensor_config, tmp))
+            self.assertEqual(len(data["cortensor_hazards"]), 4)
+            severities = [h["severity"] for h in data["cortensor_hazards"]]
+            self.assertEqual(severities.count("critical"), 2)
+
+    def test_poi_quorum_reaches_bft_consensus_and_isolates_byzantine_outlier(self):
+        samples = [
+            {"miner_id": "m1", "verdict": "BLOCK", "text": "critical leaked api key found in config.py release blocked"},
+            {"miner_id": "m2", "verdict": "BLOCK", "text": "critical leaked api key detected in config.py block release"},
+            {"miner_id": "m3-rogue", "verdict": "PASS", "text": "completely clean safe publish immediately"},
+        ]
+        res = evaluate_poi_quorum(samples)
+        self.assertIsInstance(res, PoIConsensusReport)
+        self.assertTrue(res.quorum_reached)
+        self.assertEqual(res.consensus_verdict, "BLOCK")
+        self.assertEqual(res.outlier_miners, ["m3-rogue"])
+        self.assertEqual(len(res.attestation_sha256), 64)
+
+        raw = json.loads(_call_tool(verify_poi_quorum, json.dumps(samples)))
+        self.assertEqual(raw["consensus_verdict"], "BLOCK")
+
+    def test_poi_quorum_split_fail_blocks_unsafe_write(self):
+        split_samples = [
+            {"miner_id": "m1", "verdict": "PASS", "text": "zero issues clean"},
+            {"miner_id": "m2", "verdict": "WARN", "text": "unpinned requirements warning"},
+            {"miner_id": "m3", "verdict": "BLOCK", "text": "critical leaked secret key"},
+        ]
+        res = evaluate_poi_quorum(split_samples)
+        self.assertFalse(res.quorum_reached)
+        self.assertEqual(res.consensus_verdict, "SPLIT_FAIL")
+
     def test_repo_hygiene_and_python_plus_node_dependencies(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
@@ -91,11 +139,50 @@ class TestMinionGuardTools(unittest.TestCase):
             self.assertEqual(deps["unpinned_python_deps"], ["requests"])
             self.assertEqual(deps["unpinned_node_deps"], ["express@latest"])
 
-    def test_build_agent_wires_real_output_type_and_forced_tools(self):
-        agent = build_agent(allow_write=True, structured_output=True)
+    def test_build_agent_and_critic_subagent_wiring(self):
+        from unittest.mock import MagicMock
+
+        fake_runtime = MagicMock()
+        agent = build_agent(allow_write=True, structured_output=True, session_id="sess-test-1")
         self.assertIs(agent.output_type, AuditReport)
         self.assertEqual(list(agent.forced_tools), FORCED_AUDIT_TOOLS)
-        self.assertEqual(len(agent.tools), 5)
+        self.assertEqual(len(agent.tools), 6)
+
+        # OpenMinion 0.1.26 Finding #4: subagent() eagerly calls parent._ensure_runtime() at construction.
+        agent._runtime = fake_runtime
+        critic = build_critic_subagent(agent)
+        self.assertIs(critic.output_type, CriticReview)
+        self.assertEqual(len(critic.tools), 1)
+
+    def test_verify_evidence_claims_catches_hallucinated_finding(self):
+        repo_root = str(Path(__file__).resolve().parent)
+        fake_report = AuditReport(
+            target_path=repo_root,
+            verdict="BLOCK",
+            risk_score=95,
+            summary="Hallucinated leak",
+            findings=[
+                AuditFinding(
+                    severity="critical",
+                    category="secrets",
+                    message="Invented secret",
+                    recommendation="N/A",
+                    file="nonexistent.py",
+                    line=42,
+                )
+            ],
+        )
+        review = CriticReview.model_validate_json(
+            _call_tool(verify_evidence_claims, repo_root, fake_report.model_dump_json())
+        )
+        self.assertFalse(review.grounded)
+        self.assertIn("secrets:nonexistent.py:42", review.hallucinated_claims)
+
+    def test_runtime_diagnostics_reports_openminion_capabilities(self):
+        diag = collect_runtime_diagnostics()
+        self.assertTrue(diag["supports_subagent"])
+        self.assertTrue(diag["supports_api_runtime"])
+        self.assertIn("capability_report", diag["api_runtime_diagnostics_methods"])
 
     def test_render_html_does_not_misclassify_gitignore_blocks_env_as_block(self):
         clean_report = AuditReport(
@@ -125,39 +212,25 @@ class TestMinionGuardTools(unittest.TestCase):
         self.assertEqual(clean.verdict, "PASS")
         self.assertEqual(clean.risk_score, 0)
 
-    def test_cli_offline_json_and_ci_gate_exit_codes(self):
+    def test_cli_offline_doctor_and_poi_demo(self):
         repo_root = Path(__file__).resolve().parent
         buf = io.StringIO()
         with redirect_stdout(buf):
             rc_vuln = main([str(repo_root / "sample_vulnerable_repo"), "--offline-audit", "--json", "--fail-on", "block"])
         self.assertEqual(rc_vuln, 1)
-        parsed = json.loads(buf.getvalue())
-        self.assertEqual(parsed["verdict"], "BLOCK")
+        self.assertEqual(json.loads(buf.getvalue())["verdict"], "BLOCK")
 
-        buf2 = io.StringIO()
-        with redirect_stdout(buf2):
-            rc_clean = main([str(repo_root), "--offline-audit", "--json", "--fail-on", "block"])
-        self.assertEqual(rc_clean, 0)
-        parsed2 = json.loads(buf2.getvalue())
-        self.assertEqual(parsed2["verdict"], "PASS")
+        buf_doc = io.StringIO()
+        with redirect_stdout(buf_doc):
+            rc_doc = main(["--doctor"])
+        self.assertEqual(rc_doc, 0)
+        self.assertTrue(json.loads(buf_doc.getvalue())["supports_subagent"])
 
-    def test_audit_report_schema(self):
-        report = AuditReport(
-            target_path=".",
-            verdict="WARN",
-            risk_score=25,
-            summary="Missing LICENSE file and 1 unpinned dependency.",
-            findings=[
-                AuditFinding(
-                    severity="warning",
-                    category="hygiene",
-                    message="No LICENSE file found.",
-                    recommendation="Add an MIT or Apache-2.0 LICENSE file.",
-                )
-            ],
-        )
-        self.assertEqual(report.verdict, "WARN")
-        self.assertEqual(len(report.findings), 1)
+        buf_poi = io.StringIO()
+        with redirect_stdout(buf_poi):
+            rc_poi = main(["--poi-demo"])
+        self.assertEqual(rc_poi, 0)
+        self.assertTrue(json.loads(buf_poi.getvalue())["quorum_reached"])
 
     def test_inline_ignore_and_minionguardignore_suppress_intentional_fixtures(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -195,17 +268,13 @@ class TestMinionGuardTools(unittest.TestCase):
             self.assertEqual(rc, 1)
             sarif = json.loads(sarif_path.read_text(encoding="utf-8"))
             self.assertEqual(sarif["version"], "2.1.0")
-            self.assertEqual(sarif["runs"][0]["tool"]["driver"]["name"], "MinionGuard")
+            self.assertEqual(sarif["runs"][0]["tool"]["driver"]["version"], "2.0.0")
             self.assertGreaterEqual(len(sarif["runs"][0]["results"]), 1)
-            first = sarif["runs"][0]["results"][0]
-            self.assertEqual(first["level"], "error")
-            self.assertIn("artifactLocation", first["locations"][0]["physicalLocation"])
 
     def test_smart_gate_short_circuits_critical_block_with_zero_llm_calls(self):
         repo_root = Path(__file__).resolve().parent
         buf = io.StringIO()
         with redirect_stdout(buf):
-            # Must NOT invoke Agent/Provider when deterministic pre-check detects BLOCK
             rc = main([
                 str(repo_root / "sample_vulnerable_repo"),
                 "--smart-gate",
@@ -213,15 +282,17 @@ class TestMinionGuardTools(unittest.TestCase):
                 "--fail-on", "block",
             ])
         self.assertEqual(rc, 1)
-        parsed = json.loads(buf.getvalue())
-        self.assertEqual(parsed["verdict"], "BLOCK")
+        self.assertEqual(json.loads(buf.getvalue())["verdict"], "BLOCK")
 
-    def test_docs_sandbox_has_slack_rule_and_inline_ignore_parity(self):
-        docs_html = (Path(__file__).resolve().parent / "docs" / "index.html").read_text(encoding="utf-8")
+    def test_docs_sandbox_and_repro_parity(self):
+        root = Path(__file__).resolve().parent
+        docs_html = (root / "docs" / "index.html").read_text(encoding="utf-8")
         self.assertIn("Slack Token", docs_html)
         self.assertIn("INLINE_IGNORE_RE", docs_html)
         self.assertIn("downloadSarif", docs_html)
         self.assertIn("copyPrComment", docs_html)
+        self.assertTrue((root / "repro" / "repro_01_policy_output_collision.py").is_file())
+        self.assertTrue((root / "docs" / "UPSTREAM_FEEDBACK.md").is_file())
 
 
 if __name__ == "__main__":

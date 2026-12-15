@@ -1,74 +1,94 @@
-# MinionGuard v1.3 — Pre-Release Security & Repo Readiness Agent (OpenMinion 0.1.26)
+# MinionGuard v2.0 — Modular Pre-Release Security, Cortensor Config & PoI Quorum Agent (OpenMinion 0.1.26)
 
 Built for **Cortensor Hackathon #5** using the local-first **OpenMinion 0.1 Python SDK** (`openminion==0.1.26`).
 
-**MinionGuard** audits any local repository before a public release or hackathon submission: it runs 4 forced read-only `@tool` scanners (**secrets & DB URIs**, **SAST code risks** like `shell=True`/`eval`/`yaml.load`/`verify=False`, **repo hygiene & git `.env` leak check**, and **Python + Node dependency pinning**), enforces Pydantic **`output_type=AuditReport`** (`PASS` / `WARN` / `BLOCK`), gates writes behind **`approval_callback`**, supports **Git diff-only scanning (`--diff` / `--staged`)**, **`.minionguardignore` & inline `# minionguard: ignore`**, **Smart Cost Guard (`--smart-gate`)** to avoid wasting LLM / `$COR` tokens on obvious leaks, and exports **JSON + Notion-style HTML + SARIF 2.1.0 (`--sarif`)** with live GitHub Actions CI gating (`.github/workflows/minion-guard.yml`).
+**MinionGuard v2.0** protects AI/Web3 repositories and Cortensor agent workspaces before public release:
+- **Modular Python Architecture (`minionguard/`, every module ≤ 280 LOC):** Cleanly separated `models.py`, `scanners.py`, `cortensor_tools.py`, `agent_runtime.py`, `reporters.py`, and `cli.py` (with backward-compatible `minion_guard.py` entrypoint).
+- **5 Forced `READ_ONLY` `@tool` Scanners + 1 `WRITE_SAFE` Approval-Gated Remediation Tool:**
+  1. `scan_secrets` (API keys, DB URIs, PEM keys, inline redaction, `--diff` / `--staged`, `.minionguardignore`, `# minionguard: ignore`)
+  2. `scan_code_risks` (SAST for `shell=True`, `eval`/`exec`, unsafe `yaml.load`, TLS `verify=False`)
+  3. `check_repo_hygiene` (`README`, `LICENSE`, `.gitignore`, git-tracked `.env` detection)
+  4. `inspect_dependencies` (Python `requirements.txt` / `pyproject.toml` + Node `package.json` pinning)
+  5. `scan_cortensor_config` (**New in v2.0:** catches `OPENMINION_DISABLE_SECURITY_POLICY=true`, plaintext `cortensor.api_key`, legacy `/api/v1/` URLs, and `api_mode="auto"` routing pitfalls)
+  6. `write_audit_markdown` (`min_scope="WRITE_SAFE", dangerous=True`, gated by `approval_callback`)
+- **3-Miner BFT Proof-of-Inference (PoI) Quorum Engine (`--poi-demo` / `verify_poi_quorum`):** Computes pairwise Cosine Similarity + normalized **Jensen-Shannon Divergence ($D_{JS} \in [0, 1]$)**, isolates Byzantine outlier miners (`2/3` quorum), fails closed on `SPLIT_FAIL`, and emits a SHA-256 attestation hash.
+- **Read-Only `remediation-critic` Subagent (`--with-critic`) & Session Continuity (`--session-id` / `--resume`):** Uses real `openminion.subagent(...)` with `output_type=CriticReview` to cross-check primary `AuditReport` claims against raw tool ground truth (`verify_evidence_claims`), catching hallucinated findings before release.
+- **Smart Cost Guard (`--smart-gate`), Runtime Diagnostics (`--doctor`), & SARIF 2.1.0 CI Gate:** Short-circuits obvious critical leaks with `0` LLM / `$COR` tokens, exports JSON + Notion-style HTML + SARIF 2.1.0 (`--sarif`), and gates PRs via `.github/workflows/minion-guard.yml`.
 
-- **Interactive Browser Sandbox (Upload Local File + SARIF 2.1.0 + PR Comment) + 1080p Video:** https://tuananh810-fake.github.io/minion-guard/
+- **Interactive Browser Sandbox + 1080p Video:** https://tuananh810-fake.github.io/minion-guard/
 - **Direct MP4 Video (GitHub Release v1.0.0):** https://github.com/tuananh810-fake/minion-guard/releases/download/v1.0.0/minionguard_demo.mp4
-- **Automated Test Suite (`14/14 PASS`):** `python -m unittest test_tools.py -v`
+- **Automated Test Suite (`18/18 PASS`):** `python -m unittest test_tools.py -v`
+- **Standalone SDK Bug Repros (`repro/`) & Upstream Issue Draft:** [`docs/UPSTREAM_FEEDBACK.md`](./docs/UPSTREAM_FEEDBACK.md)
 
 ---
 
-## Quick Start (Reproducible Setup, Real LLM Run, or Instant Offline CI Gate)
+## Quick Start (1-Command Verification, Diagnostics, PoI Quorum, or Full Agent Run)
 
 ```bash
-# 1. Create and activate a Python 3.11+ virtual environment
+# 1. Create and activate Python 3.11+ venv & install pinned dependencies
 python -m venv .venv
-# Windows PowerShell:
-.venv\Scripts\Activate.ps1
-# macOS / Linux:
-# source .venv/bin/activate
-
-# 2. Install dependencies
+# Windows PowerShell: .venv\Scripts\Activate.ps1
+# macOS / Linux:      source .venv/bin/activate
 pip install -r requirements.txt
 
-# 3. Run comprehensive unit tests (14/14 passing — covers @tool scanners, inline ignore, .minionguardignore, SARIF 2.1.0, Smart-Gate cost guard, Agent wiring, & CI exit codes)
+# 2. Run full automated test suite (18/18 PASS)
 python -m unittest test_tools.py -v
 
-# 4a. Instant zero-key deterministic CI/CD gate + SARIF 2.1.0 export (exit code 1 on BLOCK):
-python minion_guard.py sample_vulnerable_repo --offline-audit --json --fail-on block --sarif minionguard.sarif
-python minion_guard.py . --offline-audit --diff --html-report audit_report.html --fail-on block
+# 3. Inspect live OpenMinion 0.1.26 SDK & APIRuntime diagnostics
+python minion_guard.py --doctor
 
-# 4b. Smart Cost Guard (--smart-gate: skips LLM / $COR inference on obvious critical secret leaks, otherwise runs full OpenMinion Agent):
+# 4. Run 3-Miner BFT Proof-of-Inference (PoI) Quorum check (isolates Byzantine outlier)
+python minion_guard.py --poi-demo
+
+# 5. Instant zero-key deterministic CI/CD gate + SARIF 2.1.0 export
+python minion_guard.py sample_vulnerable_repo --offline-audit --json --fail-on block --sarif minionguard.sarif
+python minion_guard.py . --offline-audit --fail-on block
+
+# 6. Full OpenMinion Agent + Critic Subagent + Session Continuity + Smart Cost Guard
 $env:GEMINI_API_KEY="YOUR_GEMINI_API_KEY"
 openminion setup --provider gemini
-python minion_guard.py . --smart-gate --html-report audit_report.html --fail-on block
+python minion_guard.py . --smart-gate --with-critic --session-id release-audit-1 --html-report audit_report.html --fail-on block
 ```
 
 ---
 
-## OpenMinion 0.1.26 SDK Building Blocks Wired in Code
+## OpenMinion 0.1.26 Building Blocks Tested (8/10 Covered)
 
-1. **5 Typed `@tool` Functions**: Four read-only `idempotent=True` scanners (`scan_secrets`, `scan_code_risks`, `check_repo_hygiene`, `inspect_dependencies`) plus an opt-in `dangerous=True` remediation writer (`write_audit_markdown`).
-2. **Real `forced_tools` Enforcement**: `Agent(..., forced_tools=["scan_secrets", "scan_code_risks", "check_repo_hygiene", "inspect_dependencies"])` guarantees all 4 scanners execute before synthesis, eliminating hallucinated security audits.
-3. **Real Pydantic `output_type=AuditReport`**: Enforces typed structured output (`verdict`, `risk_score`, `summary`, categorized `findings`) with resilient handling of `ProviderError`, `TurnTimeoutError`, and `AgentOutputValidationError`.
-4. **Human-in-the-Loop Safety Boundary (`approval_callback`)**: Explicitly gates `write_audit_markdown` behind approval (`MINIONGUARD_AUTO_APPROVE=1` for CI).
-
----
-
-## Building Blocks Tested
-
-| OpenMinion 0.1.26 Building Block | Tested On | Result & Concrete Observations |
-| :--- | :--- | :--- |
-| **`pip install openminion` (v0.1.26)** | Windows 11 + Python 3.14.6 | Installed cleanly on Python 3.14.6 with zero wheel build errors. |
-| **`openminion setup --list-providers`** | CLI | Worked cleanly; ships with 19 built-in providers including native `gemini`, `ollama`, `openrouter`, and `cortensor-portal`. |
-| **`@tool` decorator metadata** | Python API (`openminion.tool`) | Supports `name`, `description`, `dangerous`, `idempotent`, `min_scope`, `tags`, and `capabilities` cleanly without boilerplate. |
-| **`Agent(output_type=AuditReport, forced_tools=...)`** | Python API (`openminion.Agent`) | Cleanly pairs Pydantic structured outputs with `forced_tools` and `timeout_seconds`. |
-| **Error Taxonomy** | `ProviderError`, `TurnTimeoutError`, `AgentOutputValidationError` | Exported directly from top-level `openminion` via lazy `__getattr__`, making production error handling straightforward. |
+| OpenMinion 0.1.26 Building Block | How MinionGuard v2.0 Uses / Tests It | Observed Status |
+|---|---|---|
+| **1. Agent Execution & `forced_tools`** | `Agent(..., forced_tools=[5 read-only scanners], timeout_seconds=...)` | PASS (`gemini-3.5-flash-lite`: 8.4–9.2s, `tool_errors: 0`) |
+| **2. Structured Output (`output_type`)** | Strict Pydantic `AuditReport`, `CriticReview`, `PoIConsensusReport` | PASS (with fallback guard against policy-string collision) |
+| **3. Models & Provider Matrix** | Live tested `gemini-3.5-flash-lite`, `gemini-3.6-flash`, `gemma-4-26b-a4b-it`, and `--list-providers` (`cortensor-portal`) | Mixed — documented in Benchmark table + `repro/repro_03` |
+| **4. Tools & Scope Separation** | 7 typed `@tool` functions with explicit `min_scope="READ_ONLY"` vs `"WRITE_SAFE"`, `idempotent`, `dangerous`, `tags` | PASS |
+| **5. Permissions & `approval_callback`** | Explicit 3-arg `(tool_name, tool_args, call_id)` gate blocking `write_audit_markdown` unless `MINIONGUARD_AUTO_APPROVE=1` | Works, but arity is undocumented (`repro/repro_02`) |
+| **6. Delegation (`subagent`)** | Bounded read-only `subagent(parent, name="remediation-critic", output_type=CriticReview, memory_posture="none")` | PASS (`test_build_agent_and_critic_subagent_wiring`) |
+| **7. Sessions & `resume=True`** | Explicit `--session-id` and `--resume` forwarded into `Agent(..., session_id=...)` and `agent.run(..., resume=...)` | PASS |
+| **8. Diagnostics (`APIRuntime` / `doctor`)** | Live runtime capability inspection (`--doctor`) checking `APIRuntime` diagnostics methods (`capability_report`, `runtime_posture`, `durable_audit_log`, `submit_turn`) | PASS |
 
 ---
 
-## What We Learned (Actionable Product Feedback for OpenMinion / Cortensor)
+## What We Learned (4 Reproducible SDK Findings — See `repro/` & `docs/UPSTREAM_FEEDBACK.md`)
 
-1. **Policy confirmation strings collide with `output_type` validation:** When `Agent(..., output_type=AuditReport)` invokes a custom `@tool` without an `approval_callback`, OpenMinion returns a plain-text policy confirmation string (`"openminion: Policy confirmation required..."`) and then attempts to validate that string against `AuditReport`, throwing a misleading `AgentOutputValidationError` instead of a dedicated `PolicyApprovalRequiredError`. Separating policy interruption exceptions from LLM output-validation errors would save builders significant debugging time.
-2. **Undocumented 3-argument `approval_callback` signature:** In `openminion 0.1.26`, `approval_callback` is invoked with three positional arguments `(tool_name, tool_args, call_id)`—even for read-only `idempotent=True` custom tools. Exposing a typed `ApprovalCallback = Callable[[str, dict[str, Any], str], bool]` protocol in public exports and docs (plus optionally auto-approving `idempotent=True, dangerous=False` tools) would make the Python SDK ergonomics much cleaner.
-3. **Cold import latency & `cortensor-portal` retries:** Top-level `import openminion` is fast thanks to `_LAZY_EXPORTS`, while first import of `openminion.api` took ~9s inside a Windows OneDrive-synced `.venv`. Additionally, `openminion setup --list-providers` transparently notes `cortensor-portal` does not auto-retry—adding an opt-in `--retries` / `--fallback-provider` flag in `OpenMinionConfig` would make Portal-backed agents far more resilient.
+1. **Policy confirmation strings collide with `output_type` validation (`repro/repro_01_policy_output_collision.py`):** When `Agent(..., output_type=BaseModel)` triggers policy confirmation without `approval_callback`, OpenMinion returns a plain-text prompt and feeds it into Pydantic validation, raising a misleading `AgentOutputValidationError` instead of a dedicated `PolicyApprovalRequiredError`.
+2. **Undocumented 3-argument `approval_callback` signature (`repro/repro_02_approval_callback_arity.py`):** `approval_callback` is invoked with `(tool_name, tool_args, call_id)` even for `min_scope="READ_ONLY", idempotent=True, dangerous=False` tools, while `ApprovalCallback` is not exported in `openminion._LAZY_EXPORTS`.
+3. **Need `openminion setup --check-tools` + per-step timeouts (`repro/repro_03_gemma4_forced_tools_probe.py`):** `gemma-4-26b-a4b-it` passes `--check-provider` (`2.8s`) but stalls on strict `forced_tools` + `output_type`; `gemini-3.6-flash` thinking runs exceed single-turn wall-clock timeout (`40s`); and `cortensor-portal` lacks built-in `--retries` / `--fallback-provider`.
+4. **`subagent()` eagerly bootstraps `APIRuntime` at construction (`openminion/api/handoff.py:295`):** Unlike `Agent(...)`, which lazily defers `_ensure_runtime()` until `.run()`, `subagent(parent, ...)` immediately triggers provider bootstrap at construction time, raising `ProviderError` in offline CI unit tests without live API keys. Deferring `_ensure_runtime()` until `.run()` makes delegation graphs cleanly unit-testable offline.
 
 ### Verified Live Multi-Model Benchmark (OpenMinion 0.1.26)
 
 | Model (via native `gemini` provider) | `--check-provider` | Tool Execution (`forced_tools`) | Full `AuditReport` Run | Key Observation |
 | :--- | :--- | :--- | :--- | :--- |
-| **`gemini-3.5-flash-lite`** *(default)* | `Connection verified (2.0s)` | 3/3 tools (`tool_errors: 0`) | **PASS (`8.4–9.2s`, 7–8 LLM calls)** | Best latency/reliability for multi-step `forced_tools` + Pydantic `output_type`; `memory_capture_state: succeeded`. |
-| **`gemini-3.6-flash`** *(thinking)* | Verified | 3/3 tools approved & executed | `TurnTimeoutError` at `40.0s` | Reasoning tokens push multi-turn + structured output past 40s; per-step timeouts (rather than single-turn wall clock) would improve thinking-model UX. |
-| **`gemma-4-26b-a4b-it`** *(open weights)* | `Connection verified (2.8s)` | Stalled before tool dispatch | `TurnTimeoutError` at `25.0s` | Passes basic chat health check (`--check-provider`) but stalls under strict `forced_tools` + `output_type`—suggesting a `--check-tools` probe in `openminion setup`. |
+| **`gemini-3.5-flash-lite`** *(default)* | `Connection verified (2.0s)` | 100% (`tool_errors: 0`) | **PASS (`8.4–9.2s`)** | Best latency/reliability for multi-step `forced_tools` + Pydantic `output_type`. |
+| **`gemini-3.6-flash`** *(thinking)* | Verified | Approved & executed | `TurnTimeoutError` at `40.0s` | Per-step timeouts (vs. single-turn wall clock) would prevent thinking-model timeouts. |
+| **`gemma-4-26b-a4b-it`** *(open weights)* | `Connection verified (2.8s)` | Stalled before dispatch | `TurnTimeoutError` at `25.0s` | Motivates `openminion setup --check-tools`. |
+
+---
+
+## What Actually Runs & Known Limits
+
+| Component | Status | Notes |
+|---|---|---|
+| 5 Forced `@tool` Scanners + SARIF 2.1.0 + Smart Cost Guard + CI Gate | **100% Live & Tested** | Verified via `18/18` unit tests and GitHub Actions CI. |
+| OpenMinion `Agent` + `subagent` Critic + `session_id`/`resume` + `--doctor` | **100% Live SDK Wiring** | Tested against installed `openminion==0.1.26`. Live LLM execution requires user's API key (`GEMINI_API_KEY` or configured OpenMinion provider). |
+| 3-Miner BFT PoI Consensus Engine (`--poi-demo` / `verify_poi_quorum`) | **Deterministic Math Engine Live** | Computes real Cosine Similarity + Jensen-Shannon Divergence + SHA-256 attestation over miner JSON payloads; does not hardcode live Cortensor Portal API keys. |
+| `repro/` SDK Bug Suite (3 scripts) | **100% Runnable Locally** | Executes directly against installed `openminion==0.1.26` with zero paid API calls. |

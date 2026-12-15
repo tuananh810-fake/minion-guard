@@ -1,4 +1,4 @@
-name: MinionGuard Pre-Release Security Gate
+name: MinionGuard v2.0 Pre-Release Security Gate
 
 on:
   push:
@@ -20,8 +20,16 @@ jobs:
       - name: Install dependencies
         run: pip install -r requirements.txt
 
-      - name: Run MinionGuard unit & schema tests
+      - name: Run MinionGuard v2.0 unit, Cortensor PoI & subagent tests (18/18)
         run: python -m unittest test_tools.py -v
+
+      - name: Verify OpenMinion runtime diagnostics & PoI BFT quorum demo
+        run: |
+          python minion_guard.py --doctor
+          python minion_guard.py --poi-demo
+          python repro/repro_01_policy_output_collision.py
+          python repro/repro_02_approval_callback_arity.py
+          python repro/repro_03_gemma4_forced_tools_probe.py
 
       - name: Run MinionGuard Zero-Cost CI Gate & SARIF 2.1.0 export
         run: python minion_guard.py . --offline-audit --fail-on block --sarif minionguard.sarif

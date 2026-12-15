@@ -1,13 +1,26 @@
-# Kịch bản quay Video Demo 60–90 giây — Cortensor Hackathon #5 (MinionGuard)
+# Kịch bản quay Video Demo 75–90 giây — Cortensor Hackathon #5 (MinionGuard v2.0)
 
 1. Mở PowerShell tại thư mục `Project/cortensor-agent/`.
-2. Bật quay màn hình (`Win + G` hoặc OBS) — có thể nói tiếng Anh ngắn hoặc để màn hình chạy rõ chữ (không cần lộ mặt).
-3. Gõ đúng **1 lệnh duy nhất** (an toàn tuyệt đối, không bao giờ in API key lên màn hình):
-   ```powershell
-   .\run_demo.ps1
-   ```
-4. Đợi ~10 giây cho chạy xong cả 3 phần:
-   - Hiện `openminion 0.1.26`
-   - Hiện `3/3 tests OK` (`scan_secrets`, `check_repo_hygiene`, `inspect_dependencies`, `AuditReport`)
-   - Hiện 3 dòng `[Tool Approved]` + báo cáo kiểm toán thật từ Gemini (`Verdict: PASS | Risk Score: 0/100`) + `[OpenMinion Run Stats]` (`tool_calls: 3, tool_errors: 0`).
-5. Mở nhanh file `README.md` cuộn qua 2 mục **`Building Blocks Tested`** và **`What We Learned`** (5 giây) rồi dừng quay → upload lên YouTube (Unlisted/Public) hoặc Google Drive công khai để dán vào form DoraHacks!
+2. Bật quay màn hình (`Win + Alt + R` hoặc OBS — không cần lộ mặt, chữ to rõ).
+3. Chạy nhanh 4 lệnh thực tế (0:00 – 1:15):
+   - **0:00–0:15 (Hook & Diagnostics):**
+     ```powershell
+     .\.venv\Scripts\python.exe minion_guard.py --doctor
+     ```
+     *(Hiển thị live OpenMinion `0.1.26` + `subagent`, `APIRuntime` diagnostics).*
+   - **0:15–0:35 (18/18 Tests & Modular Package):**
+     ```powershell
+     .\.venv\Scripts\python.exe -m unittest test_tools.py -v
+     ```
+     *(Hiển thị 18/18 PASS: 5 forced `@tool`, Cortensor config hazard scanner, BFT PoI quorum, `remediation-critic` subagent, SARIF 2.1.0, Smart-Gate).*
+   - **0:35–0:55 (3-Miner BFT PoI Quorum + Vulnerable Repo BLOCK):**
+     ```powershell
+     .\.venv\Scripts\python.exe minion_guard.py --poi-demo
+     .\.venv\Scripts\python.exe minion_guard.py sample_vulnerable_repo --smart-gate --fail-on block
+     ```
+   - **0:55–1:15 (Live OpenMinion Run + SDK Repros):**
+     ```powershell
+     .\.venv\Scripts\python.exe repro\repro_01_policy_output_collision.py
+     .\run_demo.ps1
+     ```
+4. **1:15–1:30 (Proof & Close):** Cuộn qua bảng **8/10 Building Blocks Tested**, **What We Learned**, và **`docs/UPSTREAM_FEEDBACK.md`** trong `README.md` rồi dừng quay → cập nhật link YouTube/Release lên DoraHacks `#54300`!
