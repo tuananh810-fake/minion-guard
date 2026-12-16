@@ -1,4 +1,4 @@
-"""Markdown, Notion-style HTML, and SARIF 2.1.0 report exporters for MinionGuard v2.0."""
+"""Markdown, Notion-style HTML, and SARIF 2.1.0 report exporters for MinionGuard v2.1."""
 
 from __future__ import annotations
 

@@ -1,12 +1,12 @@
 # MinionGuard v2.1 — Pre-Release Security, Cortensor Config & 3-Miner BFT PoI Quorum Agent (OpenMinion 0.1.26)
 
-Built for **Cortensor Hackathon #5** on `openminion==0.1.26` — exercising **all 10/10 OpenMinion 0.1.26 building blocks** with **25/25 automated tests**, **4 standalone SDK bug repros**, and **maintainer-confirmed upstream collaboration** (`openminion/openminion#1177` & `#1178` verified on dev `9240d6d7` by `@wireindevice`).
+Built for **Cortensor Hackathon #5** on `openminion==0.1.26` — exercising **all 10/10 OpenMinion 0.1.26 building blocks** with **27/27 automated tests**, **4 standalone SDK bug repros**, and **maintainer-confirmed upstream collaboration** (`openminion/openminion#1177` & `#1178` verified on dev `9240d6d7` by `@wireindevice`).
 
 - **Live Interactive Sandbox (Auditor + Live 3-Miner BFT PoI Simulator + 1080p Video):** https://tuananh810-fake.github.io/minion-guard/
 - **Direct 1080p Walkthrough MP4 (v2.1.0 Release):** https://github.com/tuananh810-fake/minion-guard/releases/download/v2.1.0/minionguard_v21_demo.mp4
-- **Automated Test Suite (`25/25 PASS` + GitHub Actions CI):** `python -m unittest discover -s . -p "test_*.py" -v`
+- **Automated Test Suite (`27/27 PASS` + GitHub Actions CI):** `python -m unittest discover -s . -p "test_*.py" -v`
 - **Filed Upstream Issues & Maintainer Dialogue (`docs/UPSTREAM_FEEDBACK.md`):**
-  - [`openminion/openminion#1177`](https://github.com/openminion/openminion/issues/1177) — **Confirmed on dev `9240d6d7`** by `@wireindevice` ([initial confirmation](https://github.com/openminion/openminion/issues/1177#issuecomment-7734732164), [lifecycle review](https://github.com/openminion/openminion/issues/1177#issuecomment-7742084280)): `subagent()` eagerly calls `parent._ensure_runtime()` at construction. Revised bounded proposal ([`#issuecomment-7743751885`](https://github.com/openminion/openminion/issues/1177#issuecomment-7743751885)) preserves owned/injected `Agent.close()` reuse semantics (no `_closed` flag), serializes concurrent sibling first-use via `_runtime_lock`, and re-enforces `#1151` `deadline_iso` in `run()`/`run_stream()`.
+  - [`openminion/openminion#1177`](https://github.com/openminion/openminion/issues/1177) — **Confirmed on dev `9240d6d7`** by `@wireindevice` ([initial confirmation](https://github.com/openminion/openminion/issues/1177#issuecomment-7734732164), [lifecycle review](https://github.com/openminion/openminion/issues/1177#issuecomment-7742084280)): `subagent()` eagerly calls `parent._ensure_runtime()` at construction. `@wireindevice` agreed to drop `_runtime_lock`, keep the explicit `sequential-use` boundary, and split pre/post-bootstrap ([`#issuecomment-7766684830`](https://github.com/openminion/openminion/issues/1177#issuecomment-7766684830)); we posted a single unified private absolute-deadline design joining `#1151` ([`#issuecomment-7767134641`](https://github.com/openminion/openminion/issues/1177#issuecomment-7767134641): eliminating sub-second `ceil` widening `0.25s -> 1s` and capping grant expiry via `Agent._subagent_deadline`).
   - [`openminion/openminion#1178`](https://github.com/openminion/openminion/issues/1178) — **Contract confirmed on dev `9240d6d7`** by `@wireindevice` ([`#issuecomment-7742085326`](https://github.com/openminion/openminion/issues/1178#issuecomment-7742085326)): verified 3rd arg `approval_id` + `bool | Awaitable[bool]` matches `_ApprovalCallback`, acknowledged the concrete downstream typed-callback export/docs proposal for `run`/`run_stream` (sync & async) while brain/core hold is active, and kept policy-outcome collision linked to `#883`.
 
 ---
@@ -36,7 +36,7 @@ python -m venv .venv
 # macOS / Linux:      source .venv/bin/activate
 pip install -r requirements.txt
 
-# 2. Run full automated suite (25/25 PASS — includes anti-monolith <=350 LOC & version parity gates)
+# 2. Run full automated suite (27/27 PASS — includes anti-monolith <=350 LOC & version parity gates)
 python -m unittest discover -s . -p "test_*.py" -v
 
 # 3. Inspect live OpenMinion 0.1.26 SDK & APIRuntime diagnostics
@@ -76,7 +76,7 @@ python minion_guard.py . --smart-gate --stream --with-handoff --with-critic --se
 
 ## Key SDK Findings & Reproducible Evidence (`repro/` & `docs/UPSTREAM_FEEDBACK.md`)
 
-1. **Confirmed Bug (`#1177` — `repro/repro_04_subagent_eager_runtime.py`):** `subagent(parent, ...)` eagerly calls `parent._ensure_runtime()` at construction time (`openminion/api/handoff.py:295`), breaking offline CI tests even though `Agent(...)` and `Handoff(...)` construct lazily. Confirmed on dev `9240d6d7` by `@wireindevice` ([`#7742084280`](https://github.com/openminion/openminion/issues/1177#issuecomment-7742084280)); revised bounded proposal ([`#7743751885`](https://github.com/openminion/openminion/issues/1177#issuecomment-7743751885)) preserves owned/injected `Agent.close()` reuse semantics, bounds concurrent sibling first-use, and re-enforces `#1151` deadlines in `run()`/`run_stream()`.
+1. **Confirmed Bug (`#1177` — `repro/repro_04_subagent_eager_runtime.py`):** `subagent(parent, ...)` eagerly calls `parent._ensure_runtime()` at construction time (`openminion/api/handoff.py:295`), breaking offline CI tests even though `Agent(...)` and `Handoff(...)` construct lazily. Confirmed on dev `9240d6d7` by `@wireindevice` ([`#7742084280`](https://github.com/openminion/openminion/issues/1177#issuecomment-7742084280)); maintainer agreed on dropping `_runtime_lock`, keeping the `sequential-use` boundary, and splitting pre/post-bootstrap ([`#7766684830`](https://github.com/openminion/openminion/issues/1177#issuecomment-7766684830)), and we proposed a unified private `Agent._subagent_deadline` path joining `#1151` ([`#7767134641`](https://github.com/openminion/openminion/issues/1177#issuecomment-7767134641): no sub-second `ceil` widening `0.25s -> 1s`, grant expiry capped to absolute deadline).
 2. **Confirmed Public Typing Proposal (`#1178` — `repro/repro_02_approval_callback_arity.py`):** `openminion.api.agent._ApprovalCallback` (`Callable[[str, dict[str, Any], str], bool | Awaitable[bool]]`, 3rd arg `approval_id`) is private and missing from `_LAZY_EXPORTS`. Maintainer `@wireindevice` confirmed on dev `9240d6d7` ([`#7742085326`](https://github.com/openminion/openminion/issues/1178#issuecomment-7742085326)) that the corrected contract matches `_ApprovalCallback` and that the downstream typed-callback consumer makes the public export/docs request concrete while core hold is active.
 3. **Policy Confirmation vs `output_type` Collision (`repro/repro_01_policy_output_collision.py`, tracked in `#883`):** Plain-text policy prompts are passed into Pydantic `output_type` validation, raising `AgentOutputValidationError` unless an explicit `approval_callback` is installed.
 4. **Provider Tool-Readiness Probe (`repro/repro_03_gemma4_forced_tools_probe.py`):** `gemma-4-26b-a4b-it` passes `--check-provider` (`2.8s`) but stalls on strict `forced_tools` + `output_type`, motivating `openminion setup --check-tools` and per-step timeouts.
@@ -95,7 +95,7 @@ python minion_guard.py . --smart-gate --stream --with-handoff --with-critic --se
 
 | Component | Status | Notes |
 |---|---|---|
-| 5 Forced `@tool` Scanners (`--diff`/`--staged`) + SARIF 2.1.0 + Smart Cost Guard + CI Gate | **100% Live & Tested** | Verified via `25/25` unit tests (`<= 350 LOC` per module) and GitHub Actions CI. |
+| 5 Forced `@tool` Scanners (`--diff`/`--staged`) + SARIF 2.1.0 + Smart Cost Guard + CI Gate | **100% Live & Tested** | Verified via `27/27` unit tests (`<= 350 LOC` per module) and GitHub Actions CI. |
 | OpenMinion `Agent`, `subagent`, `Handoff`, `MemoryBundle`, `run_stream`, `session_id`/`resume`, `--doctor` | **100% Live SDK Wiring** | Tested directly against installed `openminion==0.1.26`. Live LLM calls require user's API key (`GEMINI_API_KEY` or configured OpenMinion provider). |
 | 3-Miner BFT PoI Consensus Engine (CLI `--poi-demo` + Browser Playground on GitHub Pages) | **Deterministic Math Engine Live** | Computes real Cosine Similarity, normalized Jensen-Shannon Divergence, Byzantine outlier isolation & SHA-256 attestation over miner JSON payloads; does not hardcode live Cortensor Portal API keys. |
 | `repro/` SDK Suite (4 scripts) & Upstream Issues (`#1177`, `#1178`) | **100% Live & Maintainer-Confirmed** | Runs zero-cost in CI; `#1177` & `#1178` verified on dev `9240d6d7` by `@wireindevice` (`#7742084280`, `#7742085326`). |

@@ -109,7 +109,13 @@ async function runPoiSimulation() {
   const consensusVerdict = quorum ? miners[inliers[0]].verdict : 'SPLIT_FAIL';
   const meanCos = Number((cosArr.reduce((s, v) => s + v, 0) / cosArr.length).toFixed(4));
   const meanJs = Number((jsArr.reduce((s, v) => s + v, 0) / jsArr.length).toFixed(4));
-  const hash = await sha256Hex(JSON.stringify({ miners, quorum, consensusVerdict, outliers }));
+  const canonicalPayload = {
+    consensus_verdict: consensusVerdict,
+    miners: miners.map((m) => ({ miner_id: m.miner_id, text: m.text, verdict: m.verdict })),
+    outliers,
+    quorum_reached: quorum
+  };
+  const hash = await sha256Hex(JSON.stringify(canonicalPayload));
 
   lastPoiReport = {
     miner_count: 3, quorum_reached: quorum, agreement_ratio: Number((inliers.length / 3).toFixed(4)),

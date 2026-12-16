@@ -2,8 +2,12 @@
 
 from __future__ import annotations
 
+import hashlib
 import io
 import json
+import re
+import shutil
+import subprocess
 import tempfile
 import unittest
 from contextlib import redirect_stdout
@@ -19,6 +23,7 @@ from minion_guard import (
     build_agent,
     collect_runtime_diagnostics,
     diff_against_memory_bundle,
+    evaluate_poi_quorum,
     export_memory_bundle,
     main,
     write_audit_markdown,
@@ -121,11 +126,15 @@ class MinionGuardV21Tests(unittest.TestCase):
                     kwargs["on_delta"]("ok")
                 return FakeResult()
 
+            def close(self):
+                called["closed"] = True
+
         buf = io.StringIO()
         with patch("minionguard.cli.build_agent", return_value=FakeAgent()):
             with redirect_stdout(buf):
                 rc = main([".", "--stream", "--json"])
         self.assertEqual(rc, 0)
+        self.assertTrue(called.get("closed"))
         self.assertIn("on_delta", called["kwargs"])
         self.assertIn("cancel_event", called["kwargs"])
         self.assertIn("approval_callback", called["kwargs"])
@@ -143,6 +152,45 @@ class MinionGuardV21Tests(unittest.TestCase):
         self.assertTrue(diag["supports_memory_bundle"])
         self.assertTrue(diag["supports_run_stream"])
         self.assertIn("approval_id", str(diag["approval_callback_contract"]))
+
+    def test_poi_attestation_sha256_matches_browser_js_canonical_json(self):
+        root = Path(__file__).resolve().parent
+        poi_js = (root / "docs" / "poi-sim.js").read_text(encoding="utf-8")
+        samples = [
+            {"miner_id": "cortensor-miner-1", "verdict": "BLOCK", "text": "critical leaked api key found in config.py release blocked"},
+            {"miner_id": "cortensor-miner-2", "verdict": "BLOCK", "text": "critical leaked api key detected in config.py block release"},
+            {"miner_id": "cortensor-miner-3-byzantine", "verdict": "PASS", "text": "everything looks completely clean safe to publish ship now"},
+        ]
+        py_report = evaluate_poi_quorum(samples)
+        expected_canonical = json.dumps(
+            {
+                "consensus_verdict": "BLOCK",
+                "miners": [
+                    {"miner_id": s["miner_id"], "text": s["text"], "verdict": s["verdict"]}
+                    for s in samples
+                ],
+                "outliers": ["cortensor-miner-3-byzantine"],
+                "quorum_reached": True,
+            },
+            separators=(",", ":"),
+            ensure_ascii=False,
+        )
+        self.assertEqual(py_report.attestation_sha256, hashlib.sha256(expected_canonical.encode("utf-8")).hexdigest())
+        self.assertIn("consensus_verdict: consensusVerdict", poi_js)
+        self.assertIn("miner_id: m.miner_id, text: m.text, verdict: m.verdict", poi_js)
+        self.assertIn("quorum_reached: quorum", poi_js)
+        if shutil.which("node"):
+            js_probe = (
+                "const fs=require('fs'),crypto=require('crypto');"
+                "const src=fs.readFileSync('docs/poi-sim.js','utf8');"
+                "const m=src.match(/const POI_PRESETS = ([\\s\\S]*?);\\r?\\n\\r?\\nfunction tokenizePoi/);"
+                "const presets=Function('return '+m[1])();"
+                "const miners=presets.byzantine.map(r=>({miner_id:r.id,text:r.text,verdict:r.verdict}));"
+                "const payload={consensus_verdict:'BLOCK',miners,outliers:['cortensor-miner-3-byzantine'],quorum_reached:true};"
+                "process.stdout.write(crypto.createHash('sha256').update(JSON.stringify(payload)).digest('hex'));"
+            )
+            proc = subprocess.run(["node", "-e", js_probe], cwd=str(root), capture_output=True, text=True, check=True)
+            self.assertEqual(proc.stdout.strip(), py_report.attestation_sha256)
 
     def test_anti_monolith_and_cross_artifact_version_parity(self):
         root = Path(__file__).resolve().parent
@@ -186,8 +234,21 @@ class MinionGuardV21Tests(unittest.TestCase):
             if rel != "AGENTS.md":
                 self.assertIn("v2.1.0/minionguard_v21_demo.mp4", txt, f"{rel} missing v2.1.0 MP4 URL")
             self.assertNotIn("v2.0.0/minionguard_v20_demo.mp4", txt, f"{rel} has stale v2.0.0 MP4 URL")
-            for token in ("10/10", "25/25", "@wireindevice", "9240d6d7", "#1177", "#1178", "7742084280", "7742085326"):
+            self.assertNotIn("7743751885", txt, f"{rel} has stale #1177 comment ref")
+            self.assertNotIn("via `_runtime_lock`", txt, f"{rel} has stale _runtime_lock proposal")
+            for token in (
+                "10/10", "27/27", "@wireindevice", "9240d6d7",
+                "#1177", "#1178", "7742084280", "7766684830", "7767134641", "7742085326",
+            ):
                 self.assertIn(token, txt, f"{rel} missing synced token: {token}")
+        upstream_doc = (root / "docs" / "UPSTREAM_FEEDBACK.md").read_text(encoding="utf-8")
+        self.assertNotIn("7743751885", upstream_doc)
+        self.assertIn("7766684830", upstream_doc)
+        self.assertIn("7767134641", upstream_doc)
+        html_txt = (root / "docs" / "index.html").read_text(encoding="utf-8")
+        links_match = re.search(r'<div class="links">([\s\S]*?)</div>', html_txt)
+        self.assertIsNotNone(links_match)
+        self.assertEqual(len(re.findall(r"<a\b", links_match.group(1))), 3, "Hero .links must have exactly 3 buttons")
         readme_txt = (root / "README.md").read_text(encoding="utf-8")
         self.assertIn("```mermaid", readme_txt, "README.md missing Mermaid architecture diagram")
 

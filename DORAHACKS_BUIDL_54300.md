@@ -8,7 +8,7 @@
 ---
 
 ## Short Tagline (Copy-Paste)
-`Local-first pre-release security, Cortensor config & 3-Miner BFT PoI Quorum agent exercising 10/10 OpenMinion 0.1.26 building blocks (25/25 CI tests, upstream #1177 & #1178 confirmed by @wireindevice on dev 9240d6d7).`
+`Local-first pre-release security, Cortensor config & 3-Miner BFT PoI Quorum agent exercising 10/10 OpenMinion 0.1.26 building blocks (27/27 CI tests, upstream #1177 & #1178 confirmed by @wireindevice on dev 9240d6d7).`
 
 ## Full BUIDL Description (Copy-Paste)
 
@@ -31,11 +31,11 @@ We built it to answer a practical question before pushing any AI or Cortensor ag
 - **3-Miner BFT PoI Quorum (`--poi-demo` & Live Browser Simulator):** Computes pairwise Cosine Similarity + normalized Jensen-Shannon Divergence ($D_{JS} \in [0, 1]$), isolates Byzantine outlier miners (`2/3` quorum), fails closed on `SPLIT_FAIL`, and outputs a SHA-256 attestation hash. Try it directly with zero setup at https://tuananh810-fake.github.io/minion-guard/.
 
 ### Real Upstream SDK Findings & Maintainer Collaboration (`repro/` + `docs/UPSTREAM_FEEDBACK.md`)
-- **`openminion/openminion#1177` (Confirmed by `@wireindevice` on dev `9240d6d7`):** https://github.com/openminion/openminion/issues/1177 — `subagent()` eagerly calls `parent._ensure_runtime()` at construction time, breaking offline CI tests (`repro/repro_04_subagent_eager_runtime.py`). Following `@wireindevice`'s lifecycle review ([`#issuecomment-7742084280`](https://github.com/openminion/openminion/issues/1177#issuecomment-7742084280)), we posted a revised bounded proposal ([`#issuecomment-7743751885`](https://github.com/openminion/openminion/issues/1177#issuecomment-7743751885)) preserving owned/injected `Agent.close()` reuse semantics (no `_closed` flag), bounding concurrent sibling first-use via `_runtime_lock`, and enforcing delayed `#1151` deadlines in `run()`/`run_stream()`.
+- **`openminion/openminion#1177` (Confirmed by `@wireindevice` on dev `9240d6d7`):** https://github.com/openminion/openminion/issues/1177 — `subagent()` eagerly calls `parent._ensure_runtime()` at construction time, breaking offline CI tests (`repro/repro_04_subagent_eager_runtime.py`). Following `@wireindevice`'s lifecycle reviews ([`#issuecomment-7742084280`](https://github.com/openminion/openminion/issues/1177#issuecomment-7742084280), [`#issuecomment-7766684830`](https://github.com/openminion/openminion/issues/1177#issuecomment-7766684830) agreeing to drop `_runtime_lock`, preserve the `sequential-use` boundary, and split pre/post-bootstrap), we posted a unified single-owner private absolute-deadline design joining `#1151` ([`#issuecomment-7767134641`](https://github.com/openminion/openminion/issues/1177#issuecomment-7767134641): fixing sub-second `ceil` widening `0.25s -> 1s` and capping grant expiry via `Agent._subagent_deadline`).
 - **`openminion/openminion#1178` (Contract Confirmed by `@wireindevice` on dev `9240d6d7`):** https://github.com/openminion/openminion/issues/1178 — In [`#issuecomment-7742085326`](https://github.com/openminion/openminion/issues/1178#issuecomment-7742085326), `@wireindevice` confirmed our corrected 3rd arg (`approval_id`) + `bool | Awaitable[bool]` signature matches `_ApprovalCallback` on `9240d6d7`, noted that our downstream typed-callback consumer makes the public `ApprovalCallback` export/docs request concrete for `run`/`run_stream` (sync & async) as a bounded API proposal while core hold is active, and kept the policy-outcome collision linked to `#883` (`repro_01`, `repro_02`).
 - **`repro/repro_03_gemma4_forced_tools_probe.py`:** Motivates `openminion setup --check-tools` and per-step timeouts for thinking/open-weight models.
 
-### 15-Second Local Verification (`25/25` Tests PASS, Every Module `<= 350 LOC`)
+### 15-Second Local Verification (`27/27` Tests PASS, Every Module `<= 350 LOC`)
 ```bash
 git clone https://github.com/tuananh810-fake/minion-guard.git && cd minion-guard
 python -m venv .venv && .venv/Scripts/pip install -r requirements.txt

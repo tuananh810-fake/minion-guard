@@ -1,4 +1,4 @@
-"""Comprehensive offline test suite for MinionGuard v2.0 (OpenMinion 0.1.26)."""
+"""Comprehensive offline test suite for MinionGuard v2.1 (OpenMinion 0.1.26)."""
 
 import io
 import json
@@ -284,14 +284,31 @@ class TestMinionGuardTools(unittest.TestCase):
         self.assertEqual(rc, 1)
         self.assertEqual(json.loads(buf.getvalue())["verdict"], "BLOCK")
 
+    def test_external_repo_models_py_not_skipped_by_self_scan_exclusions(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            (Path(tmp) / "models.py").write_text(
+                'import subprocess\n'
+                'subprocess.run(x, shell=True)\n'
+                'OPENMINION_DISABLE_SECURITY_POLICY = "true"\n',
+                encoding="utf-8",
+            )
+            code = json.loads(_call_tool(scan_code_risks, tmp))
+            cortensor = json.loads(_call_tool(scan_cortensor_config, tmp))
+            self.assertGreaterEqual(len(code["code_risks"]), 1)
+            self.assertGreaterEqual(len(cortensor["cortensor_hazards"]), 1)
+            self.assertEqual(code["code_risks"][0]["file"], "models.py")
+            self.assertEqual(cortensor["cortensor_hazards"][0]["file"], "models.py")
+
     def test_docs_sandbox_and_repro_parity(self):
         root = Path(__file__).resolve().parent
         docs_html = (root / "docs" / "index.html").read_text(encoding="utf-8")
         docs_js = (root / "docs" / "sandbox.js").read_text(encoding="utf-8")
         poi_js = (root / "docs" / "poi-sim.js").read_text(encoding="utf-8")
-        self.assertIn("styles.css?v=2.1", docs_html)
-        self.assertIn("sandbox.js?v=2.1", docs_html)
-        self.assertIn("poi-sim.js?v=2.1", docs_html)
+        self.assertIn("styles.css?v=2.1.4", docs_html)
+        self.assertIn("sandbox.js?v=2.1.4", docs_html)
+        self.assertIn("poi-sim.js?v=2.1.4", docs_html)
+        self.assertIn('href="#upstream"', docs_html)
+        self.assertIn('id="upstream"', docs_html)
         self.assertIn("video-poster.svg", docs_html)
         self.assertIn("v2.1.0/minionguard_v21_demo.mp4", docs_html)
         self.assertNotIn("v2.0.0/minionguard_v20_demo.mp4", docs_html)

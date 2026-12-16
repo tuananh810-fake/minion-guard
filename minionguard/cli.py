@@ -203,6 +203,10 @@ def main(argv: list[str] | None = None) -> int:
             report_obj = synthesize_deterministic_report(
                 target, changed_only=args.changed_only, staged_only=args.staged_only
             )
+        finally:
+            close_fn = getattr(agent, "close", None)
+            if callable(close_fn):
+                close_fn()
 
     assert report_obj is not None
     delta_obj = None

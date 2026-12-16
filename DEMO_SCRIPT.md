@@ -19,8 +19,8 @@
      .\.venv\Scripts\python.exe minion_guard.py --poi-demo
      ```
      Chuyển qua `https://tuananh810-fake.github.io/minion-guard/`, bấm preset `2. Cortensor Config (BLOCK)` → `Save MemoryBundle Baseline` → `5. Clean Release (PASS)` và thử `3-Miner BFT PoI Simulator` (`3. Split-Brain (Fail-Closed)` → `1. 2/3 Quorum + Byzantine Outlier`).
-   - **0:57–1:24 (`25/25` CI Tests `<= 350 LOC` + Maintainer-Confirmed `#1177` & `#1178`):**
+   - **0:57–1:24 (`27/27` CI Tests `<= 350 LOC` + Maintainer-Confirmed `#1177` & `#1178`):**
      ```powershell
      .\.venv\Scripts\python.exe -m unittest discover -s . -p "test_*.py" -v
      ```
-     Mở nhanh bằng chứng `@wireindevice` xác nhận trên dev `9240d6d7`: `openminion/openminion#1177` (`#7742084280`, đề xuất vòng đời `#7743751885`) và `#1178` (`#7742085326`, hợp đồng `ApprovalCallback`).
+     Mở nhanh bằng chứng `@wireindevice` xác nhận trên dev `9240d6d7`: `openminion/openminion#1177` (`#7742084280`, đồng thuận bỏ `_runtime_lock` / giữ `sequential-use` & tách pre/post-bootstrap `#7766684830`, thiết kế `Agent._subagent_deadline` nối `#1151` tại `#7767134641`) và `#1178` (`#7742085326`, hợp đồng `ApprovalCallback`).

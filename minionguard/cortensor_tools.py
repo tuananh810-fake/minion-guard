@@ -15,7 +15,7 @@ import openminion
 from openminion import APIRuntime, Agent, MemoryBundle, OpenMinionConfig, tool
 
 from .models import AuditDelta, AuditReport, INLINE_IGNORE_RE, PoIConsensusReport, SELF_SCAN_SKIP_FILES, VERSION
-from .scanners import _get_git_changed_files, iter_text_files
+from .scanners import _get_git_changed_files, is_env_tracked_by_git, is_minionguard_self_scan, iter_text_files
 
 CORTENSOR_HAZARD_RULES: list[tuple[str, str, re.Pattern[str], str]] = [
     (
@@ -63,16 +63,18 @@ def scan_cortensor_config(
         return json.dumps({"error": f"Path does not exist: {root}"})
 
     only_files = _get_git_changed_files(root, staged_only=staged_only) if (changed_only or staged_only) else None
+    self_scan = is_minionguard_self_scan(root)
     hazards: list[dict[str, str | int]] = []
     scanned = 0
     suppressed = 0
     target_exts = {".json", ".yaml", ".yml", ".toml", ".env", ".py", ".sh", ".ps1", ".ini", ".cfg"}
     for path, rel in iter_text_files(root, max_files=max_files, only_files=only_files):
-        if rel.name in SELF_SCAN_SKIP_FILES:
+        rel_posix = str(rel).replace("\\", "/")
+        if self_scan and rel_posix in SELF_SCAN_SKIP_FILES:
             continue
         if path.suffix.lower() not in target_exts and not rel.name.startswith(".env"):
             continue
-        if rel.name == ".env":
+        if rel.name == ".env" and not is_env_tracked_by_git(root):
             continue
         scanned += 1
         try:
@@ -179,14 +181,24 @@ def evaluate_poi_quorum(
     consensus_verdict = verdict_votes.most_common(1)[0][0] if quorum_reached else "SPLIT_FAIL"
     agreement_ratio = round(len(inliers) / n, 4)
 
+    normalized_miners = [
+        {
+            "miner_id": str(m.get("miner_id", f"miner-{idx + 1}")),
+            "text": str(m.get("text", "")),
+            "verdict": str(m.get("verdict", "")),
+        }
+        for idx, m in enumerate(miner_outputs)
+    ]
     canonical = json.dumps(
         {
-            "miners": miner_outputs,
-            "quorum_reached": quorum_reached,
             "consensus_verdict": consensus_verdict,
+            "miners": normalized_miners,
             "outliers": outliers,
+            "quorum_reached": quorum_reached,
         },
         sort_keys=True,
+        separators=(",", ":"),
+        ensure_ascii=False,
     )
     attestation = hashlib.sha256(canonical.encode("utf-8")).hexdigest()
 

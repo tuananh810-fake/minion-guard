@@ -75,11 +75,11 @@ CODE_EXTENSIONS = {".py", ".js", ".ts", ".mjs", ".cjs", ".jsx", ".tsx", ".sh"}
 
 SELF_SCAN_SKIP_FILES = {
     "minion_guard.py",
-    "models.py",
-    "scanners.py",
-    "cortensor_tools.py",
+    "minionguard/models.py",
+    "minionguard/scanners.py",
+    "minionguard/cortensor_tools.py",
     "test_tools.py",
-    "sandbox.js",
+    "docs/sandbox.js",
 }
 
 FORCED_AUDIT_TOOLS = [

@@ -88,6 +88,10 @@ def iter_text_files(root: Path, max_files: int = 150, only_files: set[str] | Non
         yield path, rel
 
 
+def is_minionguard_self_scan(root: Path) -> bool:
+    return (root / "minionguard" / "scanners.py").is_file()
+
+
 def is_env_tracked_by_git(root: Path) -> bool:
     if not (root / ".git").exists():
         return False
@@ -169,11 +173,13 @@ def scan_code_risks(repo_path: str, max_files: int = 150, changed_only: bool = F
         return json.dumps({"error": f"Path does not exist: {root}"})
 
     only_files = _get_git_changed_files(root, staged_only=staged_only) if (changed_only or staged_only) else None
+    self_scan = is_minionguard_self_scan(root)
     risks: list[dict[str, str | int]] = []
     scanned = 0
     suppressed = 0
     for path, rel in iter_text_files(root, max_files=max_files, only_files=only_files):
-        if path.suffix.lower() not in CODE_EXTENSIONS or rel.name in SELF_SCAN_SKIP_FILES:
+        rel_posix = str(rel).replace("\\", "/")
+        if path.suffix.lower() not in CODE_EXTENSIONS or (self_scan and rel_posix in SELF_SCAN_SKIP_FILES):
             continue
         scanned += 1
         try:
