@@ -172,6 +172,7 @@ class MinionGuardV21Tests(unittest.TestCase):
         for rel in [
             "AGENTS.md",
             "README.md",
+            "DEMO_SCRIPT.md",
             "docs/index.html",
             "docs/sandbox.js",
             "DORAHACKS_BUIDL_54300.md",
@@ -180,12 +181,15 @@ class MinionGuardV21Tests(unittest.TestCase):
             txt = (root / rel).read_text(encoding="utf-8")
             self.assertIn(major_minor, txt, f"{rel} missing version {major_minor}")
 
-        for rel in ["README.md", "DORAHACKS_BUIDL_54300.md", "docs/index.html"]:
+        for rel in ["README.md", "AGENTS.md", "DEMO_SCRIPT.md", "DORAHACKS_BUIDL_54300.md", "docs/index.html"]:
             txt = (root / rel).read_text(encoding="utf-8")
-            self.assertIn("v2.1.0/minionguard_v21_demo.mp4", txt, f"{rel} missing v2.1.0 MP4 URL")
+            if rel != "AGENTS.md":
+                self.assertIn("v2.1.0/minionguard_v21_demo.mp4", txt, f"{rel} missing v2.1.0 MP4 URL")
             self.assertNotIn("v2.0.0/minionguard_v20_demo.mp4", txt, f"{rel} has stale v2.0.0 MP4 URL")
             for token in ("10/10", "25/25", "@wireindevice", "9240d6d7", "#1177", "#1178", "7742084280", "7742085326"):
                 self.assertIn(token, txt, f"{rel} missing synced token: {token}")
+        readme_txt = (root / "README.md").read_text(encoding="utf-8")
+        self.assertIn("```mermaid", readme_txt, "README.md missing Mermaid architecture diagram")
 
         video_asset = root / "docs" / "minionguard_v21_demo.mp4"
         self.assertTrue(video_asset.is_file() and video_asset.stat().st_size > 100_000)

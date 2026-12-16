@@ -1,20 +1,26 @@
-# Kịch bản Demo 75–90 giây — Cortensor Hackathon #5 (MinionGuard v2.1)
+# Kịch bản Demo 75–90 giây — Cortensor Hackathon #5 (MinionGuard v2.1.0)
 
-1. Mở PowerShell tại thư mục `Project/cortensor-agent/` và trình duyệt mở sẵn `https://tuananh810-fake.github.io/minion-guard/`.
-2. Chạy nhanh 4 lệnh thực tế (0:00 – 1:15):
-   - **0:00–0:15 (Diagnostics & 10/10 Building Blocks):**
+> **Video 1080p đã xuất bản (`83.84s`, `2.89 MB`, H.264 `avc1` + `faststart`):** `docs/minionguard_v21_demo.mp4` & Release [`v2.1.0`](https://github.com/tuananh810-fake/minion-guard/releases/download/v2.1.0/minionguard_v21_demo.mp4)  
+> **Live Interactive Sandbox:** https://tuananh810-fake.github.io/minion-guard/
+
+1. Mở PowerShell tại gốc repo (`minion-guard` / `cortensor-agent`) và trình duyệt mở sẵn `https://tuananh810-fake.github.io/minion-guard/`.
+2. Chạy nhanh 4 bước thực tế (`0:00` – `1:24`):
+   - **0:00–0:28 (Hook, 10/10 OpenMinion 0.1.26 Building Blocks & `--doctor`):**
      ```powershell
      .\.venv\Scripts\python.exe minion_guard.py --doctor
      ```
-   - **0:15–0:35 (25/25 Tests + Anti-Monolith & Parity Gates):**
+   - **0:28–0:42 (Zero-Cost Offline CI Gate + `MemoryBundle` Delta + SARIF 2.1.0):**
+     ```powershell
+     .\.venv\Scripts\python.exe minion_guard.py sample_vulnerable_repo --offline-audit --memory-out base.json --sarif minionguard.sarif --fail-on block
+     .\.venv\Scripts\python.exe minion_guard.py . --offline-audit --memory-in base.json --fail-on block
+     ```
+   - **0:42–0:57 (3-Miner BFT PoI Quorum — CLI `--poi-demo` + Live Browser Simulator):**
+     ```powershell
+     .\.venv\Scripts\python.exe minion_guard.py --poi-demo
+     ```
+     Chuyển qua `https://tuananh810-fake.github.io/minion-guard/`, bấm preset `2. Cortensor Config (BLOCK)` → `Save MemoryBundle Baseline` → `5. Clean Release (PASS)` và thử `3-Miner BFT PoI Simulator` (`3. Split-Brain (Fail-Closed)` → `1. 2/3 Quorum + Byzantine Outlier`).
+   - **0:57–1:24 (`25/25` CI Tests `<= 350 LOC` + Maintainer-Confirmed `#1177` & `#1178`):**
      ```powershell
      .\.venv\Scripts\python.exe -m unittest discover -s . -p "test_*.py" -v
      ```
-   - **0:35–0:55 (3-Miner BFT PoI Quorum + MemoryBundle Delta + Vulnerable BLOCK):**
-     ```powershell
-     .\.venv\Scripts\python.exe minion_guard.py --poi-demo
-     .\.venv\Scripts\python.exe minion_guard.py sample_vulnerable_repo --offline-audit --memory-out base.json --fail-on block
-     .\.venv\Scripts\python.exe minion_guard.py . --offline-audit --memory-in base.json --fail-on block
-     ```
-   - **0:55–1:15 (Live Browser PoI Simulator + Maintainer-Confirmed Upstream Issues `#1177` & `#1178`):**
-     Chuyển qua `https://tuananh810-fake.github.io/minion-guard/`, bấm preset `2. Cortensor Config Hazard (BLOCK)` và bấm thử `3-Miner BFT PoI Simulator` (`Split-Brain` → `2/3 Quorum`), rồi mở nhanh `openminion/openminion#1177`.
+     Mở nhanh bằng chứng `@wireindevice` xác nhận trên dev `9240d6d7`: `openminion/openminion#1177` (`#7742084280`, đề xuất vòng đời `#7743751885`) và `#1178` (`#7742085326`, hợp đồng `ApprovalCallback`).

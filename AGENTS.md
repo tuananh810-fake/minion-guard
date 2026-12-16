@@ -22,6 +22,6 @@ python minion_guard.py . --offline-audit --memory-in base.json --sarif miniongua
 
 ## Hard Boundaries & Constraints
 - **Anti-Monolith (`<= 350 LOC`):** Every module in `minionguard/`, `docs/{index.html,styles.css,sandbox.js,poi-sim.js}`, and `test_*.py` MUST stay `<= 350 LOC` (enforced by `test_v21_blocks.py`).
-- **Zero Drift:** Keep version (`v2.1` / `2.1.0`), `10/10` blocks, `25/25` tests, Release `v2.1.0` MP4 URL, and `#1177`/`#1178` maintainer evidence synced across `README.md`, `AGENTS.md`, `DORAHACKS_BUIDL_54300.md`, `DEMO_SCRIPT.md`, `docs/index.html`, `docs/UPSTREAM_FEEDBACK.md`, and `test_v21_blocks.py`.
+- **Zero Drift:** Keep version (`v2.1` / `2.1.0`), `10/10` blocks, `25/25` tests, Release `v2.1.0` MP4 URL, and `#1177`/`#1178` maintainer evidence (`@wireindevice` on dev `9240d6d7`: `#7742084280`, `#7742085326`) synced across `README.md`, `AGENTS.md`, `DORAHACKS_BUIDL_54300.md`, `DEMO_SCRIPT.md`, `docs/index.html`, `docs/UPSTREAM_FEEDBACK.md`, and `test_v21_blocks.py`.
 - **Media & Release Gate:** `docs/minionguard_v21_demo.mp4` MUST be H.264 `avc1` + `faststart` (`moov < mdat`), `<= 5 MB`, `preload="metadata"`, same-origin on Pages, and uploaded to Release `v2.1.0` with exact filename (never `gh release upload old#new`). Bump `?v=` on modified CSS/JS.
 - **OpenMinion Contract & Hygiene:** Preserve 3-arg `approval_callback(tool_name, tool_args, approval_id) -> bool | Awaitable[bool]` (`#1178`); never commit `.env`, secrets, local user-home paths, `__pycache__/`, or temp artifacts (`audit_memory.json`, `minionguard.sarif`).

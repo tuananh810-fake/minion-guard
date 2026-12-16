@@ -11,6 +11,22 @@ Built for **Cortensor Hackathon #5** on `openminion==0.1.26` — exercising **al
 
 ---
 
+## Architecture (`openminion==0.1.26` — 10/10 Building Blocks)
+
+```mermaid
+flowchart LR
+    REPO["Target Repo or Git Diff"] --> SCANNERS["5 Forced READ_ONLY Scanners (forced_tools): Secrets, SAST, Hygiene, Deps, Cortensor Config"]
+    SCANNERS --> GATE{"Smart Cost Guard / Offline CI Gate ($0.00)"}
+    GATE -->|"Structured AuditReport + 3-arg approval_callback"| CRITIC["remediation-critic subagent / Peer Handoff (verify_evidence_claims)"]
+    CRITIC -->|"write_audit_markdown (WRITE_SAFE)"| MEM["OpenMinion MemoryBundle Delta (memory_bundle.v1 + SARIF 2.1.0)"]
+    GATE -->|"Zero-LLM Fast Path"| MEM
+    MEM --> POI["3-Miner BFT PoI Quorum (Pairwise Cosine + JSD + Outlier Isolation)"]
+    POI -->|"2/3 Agreement -> SHA-256 Attestation"| PASS["PASS / BLOCK Verdict"]
+    POI -->|"3-Way Disagreement"| FAIL["Fail-Closed SPLIT_FAIL"]
+```
+
+---
+
 ## Quick Start (15-Second Verification)
 
 ```bash
